@@ -28,6 +28,7 @@ extern "C" {
 }
 #include "fast/Fast3dWindow.h"
 #include "frame.h"
+#include "opengl_check.h"
 #include "pad_ports.h"
 #include "libultraship/bridge/UltraBridge.h"
 #include "libultraship/controller/controldeck/ControlDeck.h"
@@ -52,17 +53,18 @@ namespace {
 // The bitmask of connected controller ports. The control deck keeps a pointer to it, so it must outlive startup.
 uint8_t sControllerBits;
 
-// The OpenGL that LibUltraShip needs: its shaders are written for GLSL 1.30, which comes with OpenGL 3.0 (its GUI's
-// renderer needs 2.0). kGlVersion is glGetString's name for the version, GL_VERSION in OpenGL's headers, which this
-// file does not include.
-constexpr int kOpenGlMajor = 3;
-constexpr unsigned int kGlVersion = 0x1F02;
+#ifdef _WIN32
+// Where the settings file keeps the window's backend (what draws it): LibUltraShip's number for it and its name.
+constexpr const char* kBackendId = "Window.Backend.Id";
+constexpr const char* kBackendName = "Window.Backend.Name";
+#endif
 
 // Whether LibUltraShip's window really opened, with an OpenGL it can draw with; if not, prints what is missing. When
 // SDL cannot create the window, LibUltraShip's SDL backend logs it and carries on without one; when SDL cannot create
 // the window's OpenGL context, it carries on without logging anything; and an OpenGL older than 3.0 lets it start too.
-// The first frame then crashes. So this asks SDL and OpenGL themselves. Only SDL's OpenGL backend, the one Linux
-// uses and Windows' default, is asked: Windows' other backend, DXGI (DirectX 11), opens its window without SDL.
+// The first frame then crashes. So this asks SDL and OpenGL themselves (src/opengl_check.h). Only SDL's OpenGL backend,
+// the one Linux uses and Windows' default, is asked: Windows' other backend, DXGI (DirectX 11), opens its window
+// without SDL.
 bool WindowOpened(const char* program, const std::shared_ptr<Fast::Fast3dWindow>& window) {
     if (window->GetWindowBackend() != Fast::FAST3D_SDL_OPENGL) {
         return true;
@@ -78,12 +80,9 @@ bool WindowOpened(const char* program, const std::shared_ptr<Fast::Fast3dWindow>
         std::fprintf(stderr, "%s: could not start OpenGL in the window\n", program);
         return false;
     }
-    using GetString = const unsigned char* (*)(unsigned int);
-    auto getString = reinterpret_cast<GetString>(SDL_GL_GetProcAddress("glGetString"));
-    const char* version = getString != nullptr ? reinterpret_cast<const char*>(getString(kGlVersion)) : nullptr;
-    if (version == nullptr || std::atoi(version) < kOpenGlMajor) {
-        std::fprintf(stderr, "%s: needs OpenGL %d.0 or newer, and this screen offers %s\n", program, kOpenGlMajor,
-                     version != nullptr ? version : "none");
+    std::string problem = CurrentOpenGlProblem();
+    if (!problem.empty()) {
+        std::fprintf(stderr, "%s: %s\n", program, problem.c_str());
         return false;
     }
     return true;
@@ -314,11 +313,24 @@ LibUltraShip StartLibUltraShip(const char* program, bool withCrashHandler, int w
         config->SetInt("Window.Height", height);
     }
 #ifdef _WIN32
-    // On Windows the window draws with OpenGL too, until the settings file names another backend (the settings menu
-    // offers DirectX 11): LibUltraShip would otherwise pick DirectX 11, the first it lists. One renderer on every
-    // system keeps the pictures alike. A saved backend is kept.
-    if (config->GetInt("Window.Backend.Id", -1) < 0) {
-        config->SetInt("Window.Backend.Id", Fast::FAST3D_SDL_OPENGL);
+    // On Windows the window draws with OpenGL too, unless the settings file names DirectX 11 (Window.Backend.Id 1):
+    // LibUltraShip would otherwise pick DirectX 11, the first it lists. One renderer on every system keeps the pictures
+    // alike. A saved backend is kept.
+    if (config->GetInt(kBackendId, -1) < 0) {
+        config->SetInt(kBackendId, Fast::FAST3D_SDL_OPENGL);
+    }
+    // Where OpenGL cannot draw (src/opengl_check.h), the window draws with DirectX 11 this time.
+    bool openGlMissing = false;
+    if (config->GetInt(kBackendId, -1) == Fast::FAST3D_SDL_OPENGL) {
+        std::string problem = OpenGlProblem();
+        if (!problem.empty()) {
+            openGlMissing = true;
+            std::printf("%s: OpenGL cannot draw here (%s), so the window draws with DirectX 11 instead\n", program,
+                        problem.c_str());
+            std::fflush(stdout);
+            SPDLOG_WARN("OpenGL cannot draw here ({}), so the window draws with DirectX 11 instead", problem);
+            config->SetInt(kBackendId, Fast::FAST3D_DXGI_DX11);
+        }
     }
 #endif
     auto window = std::make_shared<Fast::Fast3dWindow>(config, cvars, nullptr);
@@ -344,6 +356,15 @@ LibUltraShip StartLibUltraShip(const char* program, bool withCrashHandler, int w
 
     console->Init();
     window->Init();
+#ifdef _WIN32
+    // LibUltraShip saved DirectX 11 as the backend when the window opened. The settings file goes back to OpenGL, so
+    // that the next start tries it again: after a driver update, say, it may work.
+    if (openGlMissing) {
+        config->SetInt(kBackendId, Fast::FAST3D_SDL_OPENGL);
+        config->SetString(kBackendName, "OpenGL");
+        config->Save();
+    }
+#endif
     if (!WindowOpened(program, window)) {
         // The window is taken out of the context before the context is let go, which would otherwise save the size and
         // place of a window that does not exist in the settings file.

@@ -130,6 +130,22 @@ jobs:
           Set-Content -Path hello.cfg.json -Value '{ "Window": { "Backend": { "Id": 1 } } }'
           .\hello.exe --check --frames 30
 
+      - name: Check that hello draws with DirectX 11 where OpenGL is missing
+        # The same check with no settings file, so hello starts with OpenGL, finds that this machine has none
+        # (src/opengl_check.h) and draws with DirectX 11 instead. It must say so, draw the same picture, and leave
+        # OpenGL (id 2) in the settings file, so that a later start tries it again.
+        working-directory: build/windows-relwithdebinfo
+        timeout-minutes: 2
+        run: |
+          Remove-Item hello.cfg.json
+          $out = .\hello.exe --check --frames 30
+          $code = $LASTEXITCODE
+          $out
+          if ($code -ne 0) { exit $code }
+          if (-not ($out -match 'so the window draws with DirectX 11 instead')) { throw 'hello did not fall back' }
+          $backend = (Get-Content hello.cfg.json -Raw | ConvertFrom-Json).Window.Backend
+          if ($backend.Id -ne 2 -or $backend.Name -ne 'OpenGL') { throw "the settings file names backend $($backend.Id)" }
+
       - name: Show LibUltraShip's log (only when a step failed)
         # On Windows, LibUltraShip writes its messages to this file next to hello rather than to the step's output.
         if: failure()

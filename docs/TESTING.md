@@ -52,6 +52,7 @@ different after any change; a digest is such a fingerprint taken over many piece
 | `slots_full` | The same program fills the table, all 2^20 handles, and asks for one more. This test passes when the program stops and says the table is full. |
 | `pad_ports` | How the game pads get controller ports ([GAME_CODE.md](GAME_CODE.md), "Playing the match"), with pads that SDL makes up in memory: the first pad plays controller 1 and the second controller 2; a pad taken out leaves the others where they are; pads plugged in later fill the free controllers; a fifth stays on controller 1; only a pad that can rumble gives its controller a Rumble Pak. |
 | `screen_copy` | How a frame's display list is read for the monitors ([GAME_CODE.md](GAME_CODE.md), "The monitors"), with small lists made by the test: the framebuffer a frame is drawn into, and a texture loaded from inside a framebuffer, also in a list the frame calls; a texture just past a framebuffer's end, or in other memory, is no such load. |
+| `opengl_check` | How the program finds out whether OpenGL can draw the game (`src/opengl_check.h`), which decides on Windows whether it draws with DirectX 11 instead: the versions OpenGL gives itself, from 3.0 up, are enough and older ones are not; a screen without OpenGL and, on Windows, an OpenGL library that is not there each give a reason, and nothing is left open. It needs no screen. `./build/debug/test_opengl_check --here` says whether OpenGL can draw on this computer. |
 | `rom_missing` | `turnbuckle-dive`, given a ROM path that does not exist, starts and says "file not found". |
 | `rom_loader` | The game's own loader loads all 7657 resources of your ROM (its textures, models, animations and the rest of the game's data), and their digest is the one the test knows ([GAME_CODE.md](GAME_CODE.md) explains it). |
 | `rom_loader_detects_change` | The same with one byte of one resource changed after loading. This test passes when `rom_loader` reports that the digest does not match. |
@@ -87,7 +88,7 @@ different after any change; a digest is such a fingerprint taken over many piece
 | `archive_check_guard` | A read inside a packed resource of the archive's ROM image. This test passes when the program stops and says that the archive keeps that data as files. |
 | `first_launch` | The player's launch, run three times with an empty folder of its own, each time booting the game for 300 frames without a window: the first launch must find the ROM, write the game's archive into the folder and boot from it; the second must boot from the archive without writing; after the archive is cut in half, the next launch must write it again. The test deletes the folder at its end. It runs on Linux only, where the folder can be given to the program in `SHIP_HOME` ([GAME_CODE.md](GAME_CODE.md), "The game's archive"). |
 
-Near the end, CTest prints how many passed, `100% tests passed, 0 tests failed out of 42` (43 in the asan and order presets), and
+Near the end, CTest prints how many passed, `100% tests passed, 0 tests failed out of 43` (44 in the asan and order presets), and
 then the time the tests took. The tests from `rom_loader` on, but for the two gdb tests and the two call checks, need your ROM. When they find none, CTest marks them `***Skipped` instead of `Passed`, still
 counts them in that line, and names them at the very end, under `The following tests did not run:`.
 
@@ -278,7 +279,8 @@ program. The file named in each step holds its code.
 
    The window appears at `window->Init()`: SDL3, the library LibUltraShip uses for windows, input and sound, creates
    it with an OpenGL context, through which the program hands the GPU its drawing. Before it adds the window,
-   `StartLibUltraShip` has SDL start its video and, on Linux, load OpenGL; after `window->Init()` it asks SDL and
+   `StartLibUltraShip` has SDL start its video and, on Linux, load OpenGL (on Windows it tries OpenGL in a window that
+   is never shown, and has LibUltraShip draw with DirectX 11 if it cannot draw); after `window->Init()` it asks SDL and
    OpenGL whether the window, its OpenGL context and an OpenGL of version 3.0 or newer are there. When one of them is
    missing, the program says which and ends with exit code 1.
 4. **The picture's shape.** `ShowGamePicture` (`src/context.cpp`) sets up the game's 480x240 picture, shown at 4:3, at

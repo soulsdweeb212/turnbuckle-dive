@@ -700,11 +700,13 @@ if(TD_BUILD_HELLO)
 
     # What the programs that open a LibUltraShip window share: its start-up (src/context.cpp), drawing and checking
     # the game's picture (src/frame.cpp), the debug menu (src/debug.cpp), a port of its own for each game pad
-    # (src/pad_ports.cpp) and the picture for the game's monitors (src/screen_copy.cpp). PUBLIC: what links td_window
-    # also gets LibUltraShip and these settings. LibUltraShip keeps its GBI choice private; code that builds display
-    # lists must use the same one. Its headers include <windows.h> on Windows, whose min and max macros would break
-    # std::min and std::max. f3d_o2r: the programs open f3d.o2r, LibUltraShip's shaders, when they start.
-    add_library(td_window STATIC src/context.cpp src/frame.cpp src/debug.cpp src/pad_ports.cpp src/screen_copy.cpp)
+    # (src/pad_ports.cpp), the picture for the game's monitors (src/screen_copy.cpp) and whether OpenGL can draw here
+    # (src/opengl_check.cpp). PUBLIC: what links td_window also gets LibUltraShip and these settings. LibUltraShip keeps
+    # its GBI choice private; code that builds display lists must use the same one. Its headers include <windows.h> on
+    # Windows, whose min and max macros would break std::min and std::max. f3d_o2r: the programs open f3d.o2r,
+    # LibUltraShip's shaders, when they start.
+    add_library(td_window STATIC src/context.cpp src/frame.cpp src/debug.cpp src/pad_ports.cpp src/screen_copy.cpp
+        src/opengl_check.cpp)
     target_link_libraries(td_window PUBLIC libultraship)
     target_include_directories(td_window PUBLIC src)
     target_compile_definitions(td_window PUBLIC F3DEX_GBI_2 $<$<PLATFORM_ID:Windows>:NOMINMAX>)
@@ -736,6 +738,13 @@ if(TD_BUILD_HELLO)
     target_link_libraries(test_screen_copy PRIVATE td_window)
     td_strict(test_screen_copy)
     add_test(NAME screen_copy COMMAND test_screen_copy)
+
+    # How the program finds out whether OpenGL can draw the game (src/opengl_check.h), where it cannot: no screen needed
+    # (tests/opengl_check/main.cpp says what it checks).
+    add_executable(test_opengl_check tests/opengl_check/main.cpp)
+    target_link_libraries(test_opengl_check PRIVATE td_window)
+    td_strict(test_opengl_check)
+    add_test(NAME opengl_check COMMAND test_opengl_check)
 
     if(TARGET td_game_all)
         # The developer match's window, the Match Inspector (src/dev/inspector.cpp): turnbuckle-dive --dev-match opens

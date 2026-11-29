@@ -89,8 +89,9 @@ The steps below have the same names as on GitHub.
    ([GAME_CODE.md](GAME_CODE.md)); `turnbuckle-dive` then only checks the ROM.
 4. *Build*: `cmake --build --preset debug`.
 5. *Run the tests*: `ctest --preset debug`. The tests are `sha1` (known SHA-1 answers), the handle table's `slots`,
-   `slots_never_issued`, `slots_out_of_range` and `slots_full` ([TESTING.md](TESTING.md)), and `rom_missing` (the
-   program starts with a ROM path that does not exist and must say "file not found"). No test on CI uses a ROM; CI must
+   `slots_never_issued`, `slots_out_of_range` and `slots_full` ([TESTING.md](TESTING.md)), `pad_ports`, `screen_copy`
+   and `opengl_check` (the same place), and `rom_missing` (the program starts with a ROM path that does not exist and
+   must say "file not found"). No test on CI uses a ROM; CI must
    never have one. The tests that do (`rom_loader`, `rom_loader_detects_change`, and the asset viewer's
    `viewer_reference` and `viewer_check`) exist only in builds with the game's code, so CI does not build them, nor the
    viewer itself.
@@ -113,7 +114,10 @@ The steps below have the same names as on GitHub.
 6. *Build*, 7. *Run the tests*, 8. *Check hello's picture*: as on Linux. On Windows, hello draws with Direct3D 11
    (Windows' software renderer): the runner has no OpenGL driver, and a program on Windows draws with OpenGL unless
    its settings file names another backend, so the step first writes `hello.cfg.json` naming DirectX 11.
-9. *Show LibUltraShip's log*, only when a step failed. On Windows, LibUltraShip writes its messages to
+9. *Check that hello draws with DirectX 11 where OpenGL is missing*: the same check without that settings file. hello
+   must find that the runner has no OpenGL, say so, draw the same picture with Direct3D 11, and leave OpenGL in the
+   settings file it writes.
+10. *Show LibUltraShip's log*, only when a step failed. On Windows, LibUltraShip writes its messages to
    `logs/hello.log` next to hello rather than to the step's output, so this step prints that file.
 
 The Windows build also leaves the game's code out, because the game's C needs GCC or Clang (configure says so). The
@@ -315,9 +319,13 @@ the libraries vcpkg builds are static (`x64-windows-static`), and so is the C li
 first (no Visual C++ redistributable). The `.exe` is a console program: a console window opens beside the game with its
 messages. It keeps its files (the archive, settings, saves, logs) in its own folder, so the zip is unpacked into a
 folder that can be written to. It draws with OpenGL, as on Linux (`src/context.cpp` writes that into a new settings
-file); LibUltraShip's DirectX 11 window stays on offer in the settings menu. CI's Windows check of hello draws with
-DirectX 11, since GitHub's Windows runner has no OpenGL driver, so only a person starting the `.exe` on Windows tries
-its OpenGL window.
+file). Before it opens its window it tries OpenGL in a small window that is never shown (`src/opengl_check.h`); on a PC
+whose graphics driver has no OpenGL 3, it prints the reason and draws with LibUltraShip's DirectX 11 window instead. The
+settings file keeps OpenGL, so each start tries it again. To draw with DirectX 11 always, set `Id` under `Window`,
+`Backend` to 1 in `turnbuckle-dive.cfg.json` (2 is OpenGL). CI's Windows checks of hello draw with DirectX 11, since
+GitHub's Windows runner has no OpenGL driver, so only a person starting the `.exe` on Windows tries its OpenGL window.
+To see the other one on a PC that has OpenGL, name an OpenGL library that is not there before starting the program, in
+PowerShell: `$env:SDL_OPENGL_LIBRARY = 'none.dll'`.
 
 **For a player who starts the program by double-clicking it**, on either system, there is no terminal to read its
 messages in, so when the program cannot start the game (no ROM, or not the supported one) it also shows the message in
