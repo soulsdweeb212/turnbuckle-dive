@@ -27,7 +27,7 @@ any rights holder of WCW or nWo. All trademarks belong to their owners.
 | P3 | menus and controllers work | done |
 | P4 | a match runs | done |
 | P5 | audio plays | done |
-| P6 | saves work | done for the cartridge's saves; the Controller Pak is not supported yet |
+| P6 | saves work | done for the cartridge's saves |
 | P7 | Windows and macOS builds, and the asset extractor that writes the game's `.o2r` archive from your ROM | Windows and the extractor done; macOS is optional and not planned now |
 | Later | the port runs on the R36S, a handheld with an ARM64 processor and Linux | planned |
 
