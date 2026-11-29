@@ -18,19 +18,21 @@ any rights holder of WCW or nWo. All trademarks belong to their owners.
 
 ## Roadmap
 
-| Phase | Done when |
-|---|---|
-| P0 | groundwork in the decompilation's source is in and its ROM still builds byte-identical |
-| P1 | the native build links and opens a window |
-| P1.5 | a model from the game draws on screen |
-| P2 | it boots to the first screen |
-| P3 | menus and controllers work |
-| P4 | a match runs |
-| P5 | audio plays |
-| P6 | saves work |
-| P7 | Windows and macOS builds, and the asset extractor that writes the game's `.o2r` archive from your ROM |
+| Phase | Done when | Status |
+|---|---|---|
+| P0 | groundwork in the decompilation's source is in and its ROM still builds byte-identical | done |
+| P1 | the native build links and opens a window | done |
+| P1.5 | a model from the game draws on screen | done |
+| P2 | it boots to the first screen | done |
+| P3 | menus and controllers work | done |
+| P4 | a match runs | done |
+| P5 | audio plays | done |
+| P6 | saves work | done for the cartridge's saves; the Controller Pak is not supported yet |
+| P7 | Windows and macOS builds, and the asset extractor that writes the game's `.o2r` archive from your ROM | Windows and the extractor done; macOS is optional and not planned now |
+| Later | the port runs on the R36S, a handheld with an ARM64 processor and Linux | planned |
 
-Linux (x86-64) is planned first. Open design decisions are listed in [docs/DECISIONS.md](docs/DECISIONS.md).
+Linux (x86-64) came first, then Windows (x64). Open design decisions are listed in
+[docs/DECISIONS.md](docs/DECISIONS.md).
 
 ## Building (Linux and WSL)
 
@@ -42,8 +44,9 @@ There are three programs so far:
   after that the ROM is no longer needed ([docs/GAME_CODE.md](docs/GAME_CODE.md), "The game's archive"). Without the
   game's code, it loads all 7657 resources with the game's own loader and prints how many it loaded. `turnbuckle-dive --res 0x3` loads only resource 3 and prints its size and first 16 bytes (the id
   can also be written in decimal). `turnbuckle-dive --dev-match` plays a CPU-against-CPU match with the game's own code,
-  straight from the boot without the menus, and shows it in the Match Inspector's window: a table of the wrestlers and
-  a map of the ring, live; there is no 3D picture yet ([docs/GAME_CODE.md](docs/GAME_CODE.md), "The developer match").
+  straight from the boot without the menus, and draws it in the window as the game does. F5 shows the Match Inspector
+  over the picture: a table of the wrestlers and a map of the ring, live ([docs/GAME_CODE.md](docs/GAME_CODE.md), "The
+  developer match").
   `turnbuckle-dive --extract revenge.o2r` writes the game's archive, the `.o2r` file LibUltraShip runs from, from
   your ROM, and `--archive revenge.o2r` runs from that archive instead of the ROM
   ([docs/GAME_CODE.md](docs/GAME_CODE.md), "The game's archive").
