@@ -682,6 +682,7 @@ a restart.
 | `--hide-group N` | does not draw draw group N (as the inspector's switches); may be given more than once |
 | `--dump-frame N FILE` | writes every drawing command of frame N to FILE, with the vertices each `G_VTX` loads (position, texture coordinates S and T, colour) |
 | `--players 1` | Sting is played on controller 1 ("Playing the match"); 0, the default, is CPU against CPU |
+| `--wrestlers ID,ID,...` | the wrestlers by character id (0xBNN: bank, then index + 1), in place of Sting and Hollywood Hogan (two) or the battle royal's four; any id the game's character tables hold, also one the menus never offer, such as 0x20A (an unused Crow Sting) or 0x905 (the truck driver of the intro) |
 | `--record-pads FILE`, `--replay-pads FILE` | save every pad read, or give the game the reads of such a file |
 | `--pad-script FILE`, `--pad-bot SEED` | controller 1 from a script of presses, or from the pad bot |
 | `--time-limit MINUTES` | 5 by default; 10, 15, 30, 60, or 0 for none |
@@ -735,6 +736,9 @@ find bugs (`--seed 1`, `--seed 2` and so on).
   "Debug Turnbuckle Dive: dev match (asan preset)" does the same in the asan preset's build (choose that preset in
   CMake Tools first): AddressSanitizer and UndefinedBehaviorSanitizer then stop the program at the bad line; it is
   about 11 frames down the call stack, under the C library's and the sanitizers' own.
+- "Debug Turnbuckle Dive: dev match, choose the wrestlers" asks for the wrestlers by character id (`--wrestlers`,
+  0x20A and 0x905 at first) and whether you play the first one on controller 1 or the CPU plays both, then starts the
+  match in the window under the debugger. Run Without Debugging (Ctrl+F5) starts the same without the debugger.
 - "Debug Turnbuckle Dive: dev boot" starts `--dev-boot 216000` under the debugger: the game's boot and its menus, so any
   mode and wrestlers can be chosen there and played with your controls (216000 frames is two hours of the game's time;
   the program then ends). Both entries run the program in its build folder, so they use that folder's settings file and

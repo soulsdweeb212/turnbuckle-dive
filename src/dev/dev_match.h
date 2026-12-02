@@ -58,6 +58,10 @@ typedef struct {
     /* Bytes to allocate at every frame and never free: a leak on purpose, which the memory check must catch (the test
      * dev_match_detects_leak); 0 for none. */
     int leak_per_frame;
+    /* The wrestlers by character id (0xBNN, as dev_records.h says), in place of the match's own: wrestlers[0] and [1]
+     * for a singles match, all four for a battle royal; 0 keeps the match's own wrestler for that slot. Any id the
+     * game's character tables hold may be given, also one the menus never offer (--wrestlers). */
+    int32_t wrestlers[4];
 } DevMatchOptions;
 
 /* Runs one CPU-vs-CPU match on the checked ROM and checks the G6 gate (docs/GAME_CODE.md, "The developer match"):

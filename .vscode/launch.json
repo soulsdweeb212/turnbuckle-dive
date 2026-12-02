@@ -74,6 +74,35 @@
             ]
         },
         {
+            "name": "Debug Turnbuckle Dive: dev match, choose the wrestlers",
+            "type": "cppdbg",
+            "request": "launch",
+            "program": "${input:turnbuckleDivePath}",
+            "args": [
+                "--dev-match",
+                "--no-watchdog",
+                "--wrestlers",
+                "${input:wrestlers}",
+                "--players",
+                "${input:players}"
+            ],
+            "cwd": "${input:turnbuckleDiveDirectory}",
+            "environment": [],
+            "MIMode": "gdb",
+            "setupCommands": [
+                {
+                    "description": "Enable pretty-printing for gdb",
+                    "text": "-enable-pretty-printing",
+                    "ignoreFailures": true
+                },
+                {
+                    "description": "Show wrestler records as one line (tools/gdb/wrestler.py)",
+                    "text": "source ${workspaceFolder}/tools/gdb/wrestler.py",
+                    "ignoreFailures": true
+                }
+            ]
+        },
+        {
             "name": "Debug Turnbuckle Dive: dev boot",
             "type": "cppdbg",
             "request": "launch",
@@ -193,6 +222,22 @@
             "args": {
                 "targetName": "turnbuckle-dive"
             }
+        },
+        {
+            "id": "wrestlers",
+            "type": "promptString",
+            "description": "Wrestlers by character id, comma-separated (0x20A Crow Sting, unused; 0x905 the intro's truck driver; 0x001 Sting; 0x201 Hollywood Hogan)",
+            "default": "0x20A,0x905"
+        },
+        {
+            "id": "players",
+            "type": "pickString",
+            "description": "Who plays the first wrestler",
+            "options": [
+                { "label": "The CPU plays both", "value": "0" },
+                { "label": "You play the first, on controller 1", "value": "1" }
+            ],
+            "default": "1"
         },
         {
             "id": "resourceId",

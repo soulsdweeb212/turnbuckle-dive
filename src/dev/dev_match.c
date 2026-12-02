@@ -101,11 +101,17 @@ static void write_settings(const DevMatchOptions *o) {
     static const uint8_t body[8] = { 0xFF, 0x32, 0x32, 0x32, 0x32, 0x32, 0x00, 0x00 };
     static const uint8_t buttons[9] = { 0x00, 0x01, 0x05, 0x03, 0x02, 0x04, 0x07, 0x06, 0x0A };
     const int royal = o->battle_royal;
-    const int32_t *characters = royal ? kRoyalWrestlers : kSinglesWrestlers;
+    const int32_t *own = royal ? kRoyalWrestlers : kSinglesWrestlers;
     const int index = time_limit_index(o->time_limit == 0 ? 5 : o->time_limit);
+    int32_t characters[4];
     int32_t controllers[4];
     uint32_t kind = royal ? 0x400 : 0x120;
     int i;
+
+    /* the match's own wrestlers, or those --wrestlers asks for (an empty slot stays empty) */
+    for (i = 0; i < 4; i++) {
+        characters[i] = own[i] != -1 && o->wrestlers[i] > 0 ? o->wrestlers[i] : own[i];
+    }
 
     for (i = 0; i < 4; i++) {
         /* 1..4: a player on that controller; 0: the CPU plays the slot; -1: empty. Each slot the CPU plays, or that is
@@ -544,7 +550,7 @@ static void report_memory(const struct timespec *started, const struct timespec 
 
 int dev_match_run(const Rom *rom, const DevMatchOptions *options) {
     static const GameSdkHooks hooks = { on_present, read_pad, before_render, after_render };
-    static const DevMatchOptions none = { NULL, NULL, 0, 0, 0, NULL, NULL, 0, 0, 0, NULL, NULL, 0, 0, NULL, 0, 0, 0, 0 };
+    static const DevMatchOptions none = { NULL, NULL, 0, 0, 0, NULL, NULL, 0, 0, 0, NULL, NULL, 0, 0, NULL, 0, 0, 0, 0, { 0, 0, 0, 0 } };
     unsigned i;
     uint32_t seed;
     int match;
@@ -589,12 +595,26 @@ int dev_match_run(const Rom *rom, const DevMatchOptions *options) {
 
     {
         char limit[32];
+        char chosen[64];
+        const char *line_up = g_options->battle_royal
+                                  ? "battle royal of Sting, Hollywood Hogan, Giant and Ultimo Dragon, each on their own"
+                                  : "Sting vs Hollywood Hogan";
 
-        printf("dev-match: %s, %s, arena 0, %s\n",
-               g_options->battle_royal ? "battle royal of Sting, Hollywood Hogan, Giant and Ultimo Dragon, each on "
-                                         "their own"
-                                       : "Sting vs Hollywood Hogan",
-               g_options->players > 0 ? "Sting played on controller 1" : "CPU vs CPU",
+        if (g_options->wrestlers[0] > 0 || g_options->wrestlers[1] > 0 || g_options->wrestlers[2] > 0 ||
+            g_options->wrestlers[3] > 0) {
+            const int32_t *own = g_options->battle_royal ? kRoyalWrestlers : kSinglesWrestlers;
+            int n = 0, k;
+
+            for (k = 0; k < 4 && own[k] != -1; k++) {
+                n += snprintf(chosen + n, sizeof(chosen) - (size_t)n, "%s0x%03X",
+                              k == 0 ? "" : g_options->battle_royal ? ", " : " vs ",
+                              (unsigned)(g_options->wrestlers[k] > 0 ? g_options->wrestlers[k] : own[k]));
+            }
+            line_up = chosen;
+        }
+        const char *player = line_up == chosen ? "the first played on controller 1" : "Sting played on controller 1";
+
+        printf("dev-match: %s, %s, arena 0, %s\n", line_up, g_options->players > 0 ? player : "CPU vs CPU",
                time_limit_text(g_options->time_limit, limit, sizeof(limit)));
     }
     fflush(stdout);
