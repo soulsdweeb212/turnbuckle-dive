@@ -84,6 +84,7 @@ README says), which extracts the data files the list is made from; without them 
 and says why.
 [docs/GAME_CODE.md](docs/GAME_CODE.md) explains how the game's code is compiled, tested and stepped through.
 [docs/CHARACTERS.md](docs/CHARACTERS.md) lists the game's 88 characters by id (`0xBNN`), with their names.
+[docs/PROFILES.md](docs/PROFILES.md) explains the profiles that decide how they fight, and lists all 76.
 
 Configuring applies the fixes in `cmake/patches/libultraship` to the submodule's files, and `git status` does not list
 them. When a pull moves the submodule to another commit, run `git -C lib/libultraship checkout -- .` before

@@ -13,7 +13,8 @@ face, costumes, colours) by its id, and its profile, moves and animations as thr
 
 ## Using an id
 
-- `--wrestlers ID,ID,...` puts the characters in the developer match: `--wrestlers 0x905,0x20A`.
+- `--wrestlers ID,ID,...` puts the characters in the developer match: `--wrestlers 0x905,0x20A`. Ids are hexadecimal,
+  with or without `0x` (`905,20A` is the same); one that is not in the list below ends the program with a message.
 - `--moves-from ID,ID,...` gives each of them, in the same order, another character's profile, moves and animations;
   0 keeps its own. It keeps its own look, name and sounds: `--wrestlers 0x905,0x20A --moves-from 0x001,0` is the truck
   driver with Sting's moves.
@@ -29,11 +30,31 @@ page or the table the name is in; five pages are named by their logos (Hollywood
 the others by their number. The game builds a long and a short name from one text (Rick Steiner, R. Steiner); Kanyon
 (`0x404`) is "Mortis" and AKI man (`0x601`) is "THQ man" in variants 1 and 3.
 
-The profile column is the number of the character's profile among the game's resources (the packed files in the
-ROM). A profile is 64 bytes that say how the character fights: its speed, its offence and defence for each body part,
-how fast its health comes back, and marks such as the one that makes it a manager or valet. The move table is the next
-resource and the animation list the one after: Sting's profile is `0x1F7`, his moves `0x1F8` and his animations
-`0x1F9`. Characters with the same number fight the same way, whatever they look like.
+## The Profile column
+
+A character is made of two halves:
+
+- **How it looks**: its body, face, hair, costumes and colours. The game finds these by the character's id.
+- **How it fights**: three pieces of data that the game loads for it before a match.
+
+The ROM keeps its data in 7,657 numbered pieces, which the code calls resources. The three that decide how a character
+fights always sit next to each other, in this order:
+
+| Piece | What it holds | Sting's |
+| :-- | :-- | :-- |
+| the profile | speed, strength and toughness, how fast health comes back, and whether the character is a wrestler or a manager or valet | `0x1F7` |
+| the move table | which move each button gives, standing, in a grapple, on the ground and so on | `0x1F8` |
+| the animations | how the body moves in each move | `0x1F9` |
+
+The Profile column gives the number of the first piece, the profile; the other two are the next two numbers. So:
+
+- Two characters with the same number fight exactly alike, whatever they look like. Thirteen show `0x1F7`, Sting's:
+  Sting himself, eleven characters without a name, and Sister Sherri. They are Sting's fighting data under other looks.
+- A number of its own means a way of fighting of its own. `0x20A` shows `0x1C7`: it has its own three pieces, close to
+  Sting's.
+
+[PROFILES.md](PROFILES.md) says what is inside a profile, byte by byte, and lists all 76 with their values.
+- `--moves-from` swaps these three pieces for another character's and leaves the look as it is.
 
 ## The list
 
