@@ -130,37 +130,49 @@ static uint16_t *character_entry(int32_t id) {
     return list + ((id & 0xFF) - 1);
 }
 
-/* Checks the ids --wrestlers and --moves-from give, and points each wrestler that borrows at the other character's
- * three resources, in the game's own table: so the game loads them for it, and it keeps its own look (which comes from
- * the character id). Once, before the first match: the table belongs to main, which a second match does not load
- * again. */
-static void borrow_moves(const DevMatchOptions *o) {
+int dev_match_check_ids(const DevMatchOptions *o) {
     int32_t characters[4];
-    uint16_t taken[4]; /* the resource each wrestler takes, 0 for its own */
     int i, j;
 
     match_characters(o, characters);
     for (i = 0; i < 4; i++) {
         if (characters[i] != -1 && !character_held(characters[i])) {
-            port_fatal("dev-match: --wrestlers: 0x%03X is not a character the game holds (0xBNN: bank B 0 to 9, NN "
-                       "from 1 to the bank's size)", (unsigned)characters[i]);
+            fprintf(stderr, "--wrestlers: 0x%03X is not one of the game's characters (docs/CHARACTERS.md lists them)\n",
+                    (unsigned)characters[i]);
+            return 0;
         }
         if (o->moves_from[i] > 0 && !character_held(o->moves_from[i])) {
-            port_fatal("dev-match: --moves-from: 0x%03X is not a character the game holds", (unsigned)o->moves_from[i]);
+            fprintf(stderr, "--moves-from: 0x%03X is not one of the game's characters (docs/CHARACTERS.md lists them)\n",
+                    (unsigned)o->moves_from[i]);
+            return 0;
         }
-    }
-    /* the donors' own entries first, so that two wrestlers may swap */
-    for (i = 0; i < 4; i++) {
-        taken[i] = characters[i] != -1 && o->moves_from[i] > 0 ? *character_entry(o->moves_from[i]) : 0;
     }
     for (i = 0; i < 4; i++) {
         for (j = i + 1; j < 4; j++) {
-            if (characters[i] != -1 && characters[i] == characters[j] && taken[i] != 0 && taken[j] != 0 &&
-                taken[i] != taken[j]) {
-                port_fatal("dev-match: --moves-from: 0x%03X is in two slots, which take the same moves (the game's "
-                           "table is by character)", (unsigned)characters[i]);
+            if (characters[i] != -1 && characters[i] == characters[j] && o->moves_from[i] > 0 &&
+                o->moves_from[j] > 0 && o->moves_from[i] != o->moves_from[j]) {
+                fprintf(stderr, "--moves-from: 0x%03X is in two slots, which take the same moves (the game's table is "
+                                "by character), so give both the same\n", (unsigned)characters[i]);
+                return 0;
             }
         }
+    }
+    return 1;
+}
+
+/* Points each wrestler that borrows (--moves-from) at the other character's three resources, in the game's own table:
+ * so the game loads them for it, and it keeps its own look (which comes from the character id). The ids must have
+ * passed dev_match_check_ids. Once, before the first match: the table belongs to main, which a second match does not
+ * load again. */
+static void borrow_moves(const DevMatchOptions *o) {
+    int32_t characters[4];
+    uint16_t taken[4]; /* the resource each wrestler takes, 0 for its own */
+    int i;
+
+    match_characters(o, characters);
+    /* the donors' own entries first, so that two wrestlers may swap */
+    for (i = 0; i < 4; i++) {
+        taken[i] = characters[i] != -1 && o->moves_from[i] > 0 ? *character_entry(o->moves_from[i]) : 0;
     }
     for (i = 0; i < 4; i++) {
         if (taken[i] != 0) {
@@ -625,6 +637,9 @@ int dev_match_run(const Rom *rom, const DevMatchOptions *options) {
     struct timespec started, ended;
 
     g_options = options != NULL ? options : &none;
+    if (!dev_match_check_ids(g_options)) {
+        return 1;
+    }
     g_hide_groups = g_options->hide_groups;
     game_sdk_set_idle_randoms(g_options->no_idle_randoms ? 0 : 1);
     rom_attach(rom);

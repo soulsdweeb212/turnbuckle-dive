@@ -69,6 +69,11 @@ typedef struct {
     int32_t moves_from[4];
 } DevMatchOptions;
 
+/* Checks the character ids of --wrestlers and --moves-from: 1 when each is one of the game's 88 characters and no
+ * character in two slots borrows from two different ones; else it says which is wrong, on stderr, and gives 0.
+ * dev_match_run checks them too, but the program asks first, before the window opens. */
+int dev_match_check_ids(const DevMatchOptions *options);
+
 /* Runs one CPU-vs-CPU match on the checked ROM and checks the G6 gate (docs/GAME_CODE.md, "The developer match"):
  * 0 when the match ended in phase 4 and every check passed, 1 when one failed (it says which). */
 int dev_match_run(const Rom *rom, const DevMatchOptions *options);

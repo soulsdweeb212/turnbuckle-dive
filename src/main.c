@@ -57,13 +57,14 @@ static uint32_t parse_res_id(const char *text) {
     return (uint32_t)value;
 }
 
-/* Reads up to four character ids, comma-separated, in hex with 0x or in decimal (0x20A,0x905) into ids, in order; an
- * empty or unreadable one is 0. The developer match checks that each is a character the game holds. */
+/* Reads up to four character ids, comma-separated, into ids, in order. Character ids are hexadecimal, with or without
+ * 0x: 0x905,0x20A and 905,20A are the same. An empty or unreadable one is 0. The developer match checks that each is one
+ * of the game's characters (dev_match_check_ids). */
 static void parse_character_ids(char *text, int32_t ids[4]) {
     int k;
 
     for (k = 0; k < 4 && *text != '\0'; k++) {
-        ids[k] = (int32_t)strtol(text, &text, 0);
+        ids[k] = (int32_t)strtol(text, &text, 16);
         while (*text != '\0' && *text != ',') {
             text++;
         }
@@ -461,6 +462,11 @@ int main(int argc, char **argv) {
     if (dev_match) {
         int result;
 
+        /* A wrong character id ends the program with its message here, before any window opens. */
+        if (!dev_match_check_ids(&match_options)) {
+            rom_free(&rom);
+            return 2;
+        }
 #ifdef TD_INSPECTOR
         /* The Match Inspector's window, unless --headless; with no screen to open it on, the match runs without it. */
         if (!headless) {

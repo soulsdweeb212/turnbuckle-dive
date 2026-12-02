@@ -228,13 +228,13 @@
         {
             "id": "wrestlers",
             "type": "promptString",
-            "description": "Wrestlers by character id, comma-separated (docs/CHARACTERS.md lists them: 0x905 the intro's truck driver; 0x20A Crow Sting, unused; 0x001 Sting; 0x201 Hollywood Hogan)",
+            "description": "Wrestlers by character id, hexadecimal, comma-separated, 0x optional (docs/CHARACTERS.md lists them: 0x905 the intro's truck driver; 0x20A Crow Sting, unused; 0x001 Sting; 0x201 Hollywood Hogan)",
             "default": "0x905,0x20A"
         },
         {
             "id": "movesFrom",
             "type": "promptString",
-            "description": "Whose profile and moves each wrestler takes, in the same order; 0 keeps its own (0x001 gives the truck driver Sting's)",
+            "description": "Whose profile and moves each wrestler takes, in the same order, hexadecimal; 0 keeps its own (0x001 gives the truck driver Sting's)",
             "default": "0x001,0"
         },
         {
