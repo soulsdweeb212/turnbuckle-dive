@@ -682,7 +682,8 @@ a restart.
 | `--hide-group N` | does not draw draw group N (as the inspector's switches); may be given more than once |
 | `--dump-frame N FILE` | writes every drawing command of frame N to FILE, with the vertices each `G_VTX` loads (position, texture coordinates S and T, colour) |
 | `--players 1` | Sting is played on controller 1 ("Playing the match"); 0, the default, is CPU against CPU |
-| `--wrestlers ID,ID,...` | the wrestlers by character id (0xBNN: bank, then index + 1), in place of Sting and Hollywood Hogan (two) or the battle royal's four; any id the game's character tables hold, also one the menus never offer, such as 0x20A (an unused Crow Sting) or 0x905 (the truck driver of the intro) |
+| `--wrestlers ID,ID,...` | the wrestlers by character id (0xBNN: bank, then index + 1), in place of Sting and Hollywood Hogan (two) or the battle royal's four; any id the game's character tables hold, also one the menus never offer, such as 0x20A (an unused Crow Sting) or 0x905 (the truck driver of the intro); [CHARACTERS.md](CHARACTERS.md) lists them all |
+| `--moves-from ID,ID,...` | for each wrestler, in the same order, the character whose profile, moves and animations it takes in place of its own; 0 keeps its own. It keeps its own look, name and sounds. A manager or valet plays as a ringside companion (no grapples, it starts on the floor); with a wrestler's moves it wrestles: `--wrestlers 0x905,0x20A --moves-from 0x001,0`. The game's table is by character, so a character in two slots takes the same moves for both |
 | `--record-pads FILE`, `--replay-pads FILE` | save every pad read, or give the game the reads of such a file |
 | `--pad-script FILE`, `--pad-bot SEED` | controller 1 from a script of presses, or from the pad bot |
 | `--time-limit MINUTES` | 5 by default; 10, 15, 30, 60, or 0 for none |
@@ -737,8 +738,10 @@ find bugs (`--seed 1`, `--seed 2` and so on).
   CMake Tools first): AddressSanitizer and UndefinedBehaviorSanitizer then stop the program at the bad line; it is
   about 11 frames down the call stack, under the C library's and the sanitizers' own.
 - "Debug Turnbuckle Dive: dev match, choose the wrestlers" asks for the wrestlers by character id (`--wrestlers`,
-  0x20A and 0x905 at first) and whether you play the first one on controller 1 or the CPU plays both, then starts the
-  match in the window under the debugger. Run Without Debugging (Ctrl+F5) starts the same without the debugger.
+  0x905 and 0x20A at first), whose moves each takes (`--moves-from`, 0x001 and 0 at first: the truck driver with
+  Sting's moves) and whether you play the first one on controller 1 or the CPU plays both, then starts the match in the
+  window under the debugger. Run Without Debugging (Ctrl+F5) starts the same without the debugger.
+  [CHARACTERS.md](CHARACTERS.md) lists the ids.
 - "Debug Turnbuckle Dive: dev boot" starts `--dev-boot 216000` under the debugger: the game's boot and its menus, so any
   mode and wrestlers can be chosen there and played with your controls (216000 frames is two hours of the game's time;
   the program then ends). Both entries run the program in its build folder, so they use that folder's settings file and

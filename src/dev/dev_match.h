@@ -62,6 +62,11 @@ typedef struct {
      * for a singles match, all four for a battle royal; 0 keeps the match's own wrestler for that slot. Any id the
      * game's character tables hold may be given, also one the menus never offer (--wrestlers). */
     int32_t wrestlers[4];
+    /* For each wrestler, in the same order, the character whose profile, moves and animations it takes in place of its
+     * own (the three resources the game's character table D_80038A64 names); 0 keeps its own. It keeps its own look,
+     * name and sounds. The table is the game's, by character, so a character in two slots takes the same for both; two
+     * different ones for one character are refused (--moves-from). */
+    int32_t moves_from[4];
 } DevMatchOptions;
 
 /* Runs one CPU-vs-CPU match on the checked ROM and checks the G6 gate (docs/GAME_CODE.md, "The developer match"):

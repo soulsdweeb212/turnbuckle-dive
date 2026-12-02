@@ -62,6 +62,7 @@ extern uint8_t D_8007E228[]; /* the match setup block */
 extern uint8_t D_8007E8C0[]; /* the players' controllers and match type */
 extern uint8_t D_8007EF30[]; /* the game's options */
 extern uint32_t xseed;       /* guRandom's seed */
+extern uint8_t D_80038A64[]; /* the character table (character_entry below) */
 
 /* Writes a value of `size` bytes at `offset` in a block. */
 static void put(uint8_t *block, unsigned offset, int32_t value, unsigned size) {
@@ -97,22 +98,88 @@ static int time_limit_index(int minutes) {
 static const int32_t kSinglesWrestlers[4] = { 0x001, 0x201, -1, -1 };   /* Sting, Hollywood Hogan */
 static const int32_t kRoyalWrestlers[4] = { 0x001, 0x201, 0x002, 0x301 }; /* and Giant, Ultimo Dragon */
 
+/* The match's wrestlers by character id: its own, or those --wrestlers asks for; -1 for an empty slot, which stays
+ * empty. */
+static void match_characters(const DevMatchOptions *o, int32_t characters[4]) {
+    const int32_t *own = o->battle_royal ? kRoyalWrestlers : kSinglesWrestlers;
+    int i;
+
+    for (i = 0; i < 4; i++) {
+        characters[i] = own[i] != -1 && o->wrestlers[i] > 0 ? o->wrestlers[i] : own[i];
+    }
+}
+
+/* How many characters each bank of the game's character table D_80038A64 holds: in the ROM, each bank's list runs up
+ * to the next one's, the last up to the table itself. */
+static const uint8_t kBankSizes[10] = { 12, 15, 13, 10, 4, 8, 6, 6, 8, 6 };
+
+/* 1 when id is a character the table holds: 0xBNN, bank B below 10, NN from 1 to the bank's size. */
+static int character_held(int32_t id) {
+    const unsigned bank = (unsigned)id >> 8;
+    const unsigned entry = (unsigned)id & 0xFF;
+
+    return id > 0 && bank < 10 && entry >= 1 && entry <= kBankSizes[bank];
+}
+
+/* A character's entry in D_80038A64: the first of its three resources, its profile, its moves next and its animations
+ * after (loadPlayerResourceSet). The table is 10 pointers to lists of u16, which game_vars gives as the PC's. */
+static uint16_t *character_entry(int32_t id) {
+    uint16_t *list;
+
+    memcpy(&list, D_80038A64 + sizeof(uint16_t *) * ((unsigned)id >> 8), sizeof(list));
+    return list + ((id & 0xFF) - 1);
+}
+
+/* Checks the ids --wrestlers and --moves-from give, and points each wrestler that borrows at the other character's
+ * three resources, in the game's own table: so the game loads them for it, and it keeps its own look (which comes from
+ * the character id). Once, before the first match: the table belongs to main, which a second match does not load
+ * again. */
+static void borrow_moves(const DevMatchOptions *o) {
+    int32_t characters[4];
+    uint16_t taken[4]; /* the resource each wrestler takes, 0 for its own */
+    int i, j;
+
+    match_characters(o, characters);
+    for (i = 0; i < 4; i++) {
+        if (characters[i] != -1 && !character_held(characters[i])) {
+            port_fatal("dev-match: --wrestlers: 0x%03X is not a character the game holds (0xBNN: bank B 0 to 9, NN "
+                       "from 1 to the bank's size)", (unsigned)characters[i]);
+        }
+        if (o->moves_from[i] > 0 && !character_held(o->moves_from[i])) {
+            port_fatal("dev-match: --moves-from: 0x%03X is not a character the game holds", (unsigned)o->moves_from[i]);
+        }
+    }
+    /* the donors' own entries first, so that two wrestlers may swap */
+    for (i = 0; i < 4; i++) {
+        taken[i] = characters[i] != -1 && o->moves_from[i] > 0 ? *character_entry(o->moves_from[i]) : 0;
+    }
+    for (i = 0; i < 4; i++) {
+        for (j = i + 1; j < 4; j++) {
+            if (characters[i] != -1 && characters[i] == characters[j] && taken[i] != 0 && taken[j] != 0 &&
+                taken[i] != taken[j]) {
+                port_fatal("dev-match: --moves-from: 0x%03X is in two slots, which take the same moves (the game's "
+                           "table is by character)", (unsigned)characters[i]);
+            }
+        }
+    }
+    for (i = 0; i < 4; i++) {
+        if (taken[i] != 0) {
+            *character_entry(characters[i]) = taken[i];
+        }
+    }
+}
+
 static void write_settings(const DevMatchOptions *o) {
     static const uint8_t body[8] = { 0xFF, 0x32, 0x32, 0x32, 0x32, 0x32, 0x00, 0x00 };
     static const uint8_t buttons[9] = { 0x00, 0x01, 0x05, 0x03, 0x02, 0x04, 0x07, 0x06, 0x0A };
     const int royal = o->battle_royal;
-    const int32_t *own = royal ? kRoyalWrestlers : kSinglesWrestlers;
     const int index = time_limit_index(o->time_limit == 0 ? 5 : o->time_limit);
     int32_t characters[4];
     int32_t controllers[4];
     uint32_t kind = royal ? 0x400 : 0x120;
     int i;
 
-    /* the match's own wrestlers, or those --wrestlers asks for (an empty slot stays empty) */
-    for (i = 0; i < 4; i++) {
-        characters[i] = own[i] != -1 && o->wrestlers[i] > 0 ? o->wrestlers[i] : own[i];
-    }
-
+    match_characters(o, characters);
     for (i = 0; i < 4; i++) {
         /* 1..4: a player on that controller; 0: the CPU plays the slot; -1: empty. Each slot the CPU plays, or that is
          * empty, gets a bit (0x1 to 0x8), as func_800AF978 sets them. */
@@ -550,7 +617,8 @@ static void report_memory(const struct timespec *started, const struct timespec 
 
 int dev_match_run(const Rom *rom, const DevMatchOptions *options) {
     static const GameSdkHooks hooks = { on_present, read_pad, before_render, after_render };
-    static const DevMatchOptions none = { NULL, NULL, 0, 0, 0, NULL, NULL, 0, 0, 0, NULL, NULL, 0, 0, NULL, 0, 0, 0, 0, { 0, 0, 0, 0 } };
+    static const DevMatchOptions none = { NULL, NULL, 0, 0, 0, NULL, NULL, 0, 0, 0, NULL, NULL, 0, 0, NULL, 0, 0, 0, 0, { 0, 0, 0, 0 },
+                                          { 0, 0, 0, 0 } };
     unsigned i;
     uint32_t seed;
     int match;
@@ -591,26 +659,35 @@ int dev_match_run(const Rom *rom, const DevMatchOptions *options) {
     func_80003D20();
     initializeAssetSizeTable();
     func_8002B750();
+    borrow_moves(g_options);
     write_settings(g_options);
 
     {
         char limit[32];
-        char chosen[64];
+        char chosen[160];
         const char *line_up = g_options->battle_royal
                                   ? "battle royal of Sting, Hollywood Hogan, Giant and Ultimo Dragon, each on their own"
                                   : "Sting vs Hollywood Hogan";
+        int k;
 
-        if (g_options->wrestlers[0] > 0 || g_options->wrestlers[1] > 0 || g_options->wrestlers[2] > 0 ||
-            g_options->wrestlers[3] > 0) {
-            const int32_t *own = g_options->battle_royal ? kRoyalWrestlers : kSinglesWrestlers;
-            int n = 0, k;
-
-            for (k = 0; k < 4 && own[k] != -1; k++) {
-                n += snprintf(chosen + n, sizeof(chosen) - (size_t)n, "%s0x%03X",
-                              k == 0 ? "" : g_options->battle_royal ? ", " : " vs ",
-                              (unsigned)(g_options->wrestlers[k] > 0 ? g_options->wrestlers[k] : own[k]));
+        for (k = 0; k < 4; k++) {
+            if (g_options->wrestlers[k] > 0 || g_options->moves_from[k] > 0) {
+                line_up = chosen;
             }
-            line_up = chosen;
+        }
+        if (line_up == chosen) {
+            int32_t characters[4];
+            size_t n = 0;
+
+            match_characters(g_options, characters);
+            for (k = 0; k < 4 && characters[k] != -1; k++) {
+                n += (size_t)snprintf(chosen + n, sizeof(chosen) - n, "%s0x%03X",
+                                      k == 0 ? "" : g_options->battle_royal ? ", " : " vs ", (unsigned)characters[k]);
+                if (g_options->moves_from[k] > 0) {
+                    n += (size_t)snprintf(chosen + n, sizeof(chosen) - n, " (moves of 0x%03X)",
+                                          (unsigned)g_options->moves_from[k]);
+                }
+            }
         }
         const char *player = line_up == chosen ? "the first played on controller 1" : "Sting played on controller 1";
 

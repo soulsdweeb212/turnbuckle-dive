@@ -83,6 +83,7 @@ in a test program. That part needs the decompilation's own build run once in `so
 README says), which extracts the data files the list is made from; without them the build leaves only that part out
 and says why.
 [docs/GAME_CODE.md](docs/GAME_CODE.md) explains how the game's code is compiled, tested and stepped through.
+[docs/CHARACTERS.md](docs/CHARACTERS.md) lists the game's 88 characters by id (`0xBNN`), with their names.
 
 Configuring applies the fixes in `cmake/patches/libultraship` to the submodule's files, and `git status` does not list
 them. When a pull moves the submodule to another commit, run `git -C lib/libultraship checkout -- .` before

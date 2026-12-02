@@ -57,6 +57,22 @@ static uint32_t parse_res_id(const char *text) {
     return (uint32_t)value;
 }
 
+/* Reads up to four character ids, comma-separated, in hex with 0x or in decimal (0x20A,0x905) into ids, in order; an
+ * empty or unreadable one is 0. The developer match checks that each is a character the game holds. */
+static void parse_character_ids(char *text, int32_t ids[4]) {
+    int k;
+
+    for (k = 0; k < 4 && *text != '\0'; k++) {
+        ids[k] = (int32_t)strtol(text, &text, 0);
+        while (*text != '\0' && *text != ',') {
+            text++;
+        }
+        if (*text == ',') {
+            text++;
+        }
+    }
+}
+
 #ifdef TD_GAME_CODE
 /* Runs the game's own ROM loader, compiled from the decompilation, on the checked ROM: with res_id 0 it loads every
  * resource and prints a summary, else only resource res_id, and prints its size and first bytes. A breakpoint in the
@@ -129,7 +145,7 @@ int main(int argc, char **argv) {
     unsigned capture_frames[64];
     unsigned capture_count = 0;
 #ifdef TD_DEV_MATCH
-    DevMatchOptions match_options = { NULL, NULL, 0, 0, 0, NULL, NULL, 0, 0, 0, NULL, NULL, 0, 0, NULL, 0, 0, 0, 0, { 0, 0, 0, 0 } };
+    DevMatchOptions match_options = { NULL, NULL, 0, 0, 0, NULL, NULL, 0, 0, 0, NULL, NULL, 0, 0, NULL, 0, 0, 0, 0, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } };
 #endif
     RomStatus status;
     Rom rom;
@@ -204,16 +220,9 @@ int main(int argc, char **argv) {
         } else if (strcmp(argv[i], "--battle-royal") == 0) {
             match_options.battle_royal = 1;
         } else if (strcmp(argv[i], "--wrestlers") == 0 && i + 1 < argc) {
-            /* character ids, comma-separated: 0x20A,0x905 */
-            char *p = argv[++i];
-            int k;
-
-            for (k = 0; k < 4 && *p != '\0'; k++) {
-                match_options.wrestlers[k] = (int32_t)strtol(p, &p, 0);
-                if (*p == ',') {
-                    p++;
-                }
-            }
+            parse_character_ids(argv[++i], match_options.wrestlers);
+        } else if (strcmp(argv[i], "--moves-from") == 0 && i + 1 < argc) {
+            parse_character_ids(argv[++i], match_options.moves_from);
         } else if (strcmp(argv[i], "--leak-per-frame") == 0 && i + 1 < argc) {
             match_options.leak_per_frame = atoi(argv[++i]);
         } else if (strcmp(argv[i], "--matches") == 0 && i + 1 < argc) {
@@ -256,7 +265,7 @@ int main(int argc, char **argv) {
         } else if (strncmp(argv[i], "--", 2) == 0 || rom_arg != NULL) {
             fprintf(stderr, "Usage: turnbuckle-dive [--archive FILE] [--extract FILE | --res ID | --sound-dump DIR | --music-dump DIR | --sound-replay DIR | --dev-boot FRAMES [--no-splash] [--wr-log FILE] [--sound-lockstep DIR] [--pad-script FILE] [--record-pads FILE] [--replay-pads FILE] [--no-idle-randoms] | --dev-match [--headless] [--sound-lockstep DIR] [--wr-log FILE] [--res-log FILE] [--seed N] "
                             "[--no-watchdog] "
-                            "[--hide-group N]... [--screenshot FILE [--screenshot-frame N | --screenshot-every N]] [--dump-frame N FILE] [--no-idle-randoms] [--capture-match-frames N,N,... DIR] [--players 0|1] [--time-limit MINUTES] [--battle-royal] [--wrestlers ID,ID,...] [--leak-per-frame BYTES] [--matches N] [--record-pads FILE] [--replay-pads FILE] [--pad-script FILE] [--pad-bot SEED]] [ROM]\n"
+                            "[--hide-group N]... [--screenshot FILE [--screenshot-frame N | --screenshot-every N]] [--dump-frame N FILE] [--no-idle-randoms] [--capture-match-frames N,N,... DIR] [--players 0|1] [--time-limit MINUTES] [--battle-royal] [--wrestlers ID,ID,...] [--moves-from ID,ID,...] [--leak-per-frame BYTES] [--matches N] [--record-pads FILE] [--replay-pads FILE] [--pad-script FILE] [--pad-bot SEED]] [ROM]\n"
                             "With no mode, the game starts in its window, from its archive, which the first launch writes from the ROM;\n"
                             "--frames N stops it after N frames and --headless runs it without the window (for checks).\n");
             return 1;
