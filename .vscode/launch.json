@@ -228,7 +228,7 @@
         {
             "id": "wrestlers",
             "type": "promptString",
-            "description": "Wrestlers by character id, hexadecimal, comma-separated, 0x optional (docs/CHARACTERS.md lists them: 0x905 the intro's truck driver; 0x20A Crow Sting, unused; 0x001 Sting; 0x201 Hollywood Hogan)",
+            "description": "Wrestlers by character id, hexadecimal, comma-separated, 0x optional (docs/CHARACTERS.md lists them: 0x905 the intro's truck driver; 0x20A an unused Sting in Giant's outfit; 0x001 Sting; 0x201 Hollywood Hogan)",
             "default": "0x905,0x20A"
         },
         {
