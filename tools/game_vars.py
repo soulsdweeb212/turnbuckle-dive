@@ -45,10 +45,13 @@ PORT = {
     # The RSP's boot code, whose address and size the game puts in each graphics task. The PC runs no RSP code, so only
     # the address is used; the size is the N64's (0xD0).
     "rspbootTextStart": (0xD0, None),
-    # The three framebuffers. func_80003098 clears each as 0xE100 words, so each gets that many bytes.
-    "D_80147000": (0x38400, None),
-    "D_8017F400": (0x38400, None),
-    "D_801B7800": (0x38400, None),
+    # The three framebuffers. func_80003098 clears each as 0xE100 words (0x38400 bytes). The monitors load one row and
+    # one column more than the picture has (func_80091718), which on the N64 are the first bytes of what lies after the
+    # framebuffer: the next framebuffer, or after the last one the 0x400 bytes before the heap. So each gets 0x400 bytes
+    # more (src/screen_copy.h, kFramebufferMore).
+    "D_80147000": (0x38400 + 0x400, None),
+    "D_8017F400": (0x38400 + 0x400, None),
+    "D_801B7800": (0x38400 + 0x400, None),
 }
 
 # Variables with storage of their own that get zeroed bytes before them. The game uses -1 for "no wrestler" and reads

@@ -28,6 +28,7 @@ extern "C" {
 }
 #include "fast/Fast3dWindow.h"
 #include "frame.h"
+#include "graphics_settings.h"
 #include "opengl_check.h"
 #include "pad_ports.h"
 #include "libultraship/bridge/UltraBridge.h"
@@ -333,6 +334,7 @@ LibUltraShip StartLibUltraShip(const char* program, bool withCrashHandler, int w
         }
     }
 #endif
+    CheckGraphicsSettings(*cvars);
     auto window = std::make_shared<Fast::Fast3dWindow>(config, cvars, nullptr);
     ctx->GetChildren().Add(window);
     auto deck = std::make_shared<LUS::ControlDeck>(std::vector<CONTROLLERBUTTONS_T>(), DefaultMappings(), ButtonNames(),

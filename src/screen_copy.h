@@ -21,6 +21,9 @@ namespace td {
 // The game's three framebuffers (the decompilation's D_8002EEB0 holds their addresses), each kGameWidth x kGameHeight
 // RGBA16 pixels.
 constexpr uint32_t kFramebufferBytes = kGameWidth * kGameHeight * 2;
+// The bytes the port keeps after each (tools/game_vars.py). The monitors' last squares load row 240 and column 480, one
+// more than the picture has, which on the N64 are the first bytes of the next framebuffer in memory.
+constexpr uint32_t kFramebufferMore = 0x400;
 struct Framebuffers {
     uint8_t* at[3];
 };

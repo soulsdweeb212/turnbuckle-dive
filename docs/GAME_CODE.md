@@ -426,11 +426,15 @@ that bit is the pixel's coverage, full wherever the frame drew; the monitors ble
 then loads it with the game's own commands, unchanged. With OpenGL, Fast3D shrinks the picture into a framebuffer of
 its own of 480 x 240 on the graphics card, and that is read back; with Direct3D 11, the read-back shrinks Fast3D's game
 picture itself. These are the renderer's own copy and read-back, the ones behind LibUltraShip's `G_COPYFB` and
-`G_READFB` commands. The copy is made while frames read a framebuffer and for two seconds after the
+`G_READFB` commands. The monitors' last squares load one row (240) and one column (480) more than the picture has, which on the
+N64 are the first bytes of what follows the framebuffer in memory: the next framebuffer, or the 0x400 free bytes before
+the heap. So the port gives each framebuffer 0x400 more bytes, and the copy puts the picture's first row there, as the
+next framebuffer has a picture of a frame or two before. The copy is made while frames read a framebuffer and for two seconds after the
 last one did, so a monitor that comes back into view finds a fresh picture; at other times the window reads nothing
-back. Only the first frame of a monitor's first appearance shows an older picture. On Direct3D 11 a picture that
-Fast3D draws straight into the window (a window exactly the picture's shape, without anti-aliasing) cannot be read
-back, and the monitors keep their last picture. The test `screen_copy` checks how a frame's list is read for this.
+back. Only the first frame of a monitor's first appearance shows an older picture. With anti-aliasing, Fast3D's
+framebuffer holds several samples a pixel, which cannot be shrunk or read back, so the copy is made from the finished
+picture Fast3D makes of it. On Direct3D 11 a picture that ends in the window itself (a window exactly the picture's
+shape, at an internal resolution of 100 %) cannot be read back, and the monitors keep their last picture. The test `screen_copy` checks how a frame's list is read for this.
 
 ### The Match Inspector
 
@@ -452,7 +456,7 @@ without a depth buffer, so that order alone decides which object covers which.
 - F6 pauses and resumes the match, F7 runs one frame and pauses, F8 slows it down (each frame shown 1, 2, 4 or 8 times).
   The same buttons are in the window, and the console (F1, Debug, Console) takes `pause`, `step 10` and `slowmo 4`.
 - F1 shows the menu bar. Its Settings menu opens the Input Editor (the controls) and the Costume Colours (below, "The
-  Costume Colours"); its Boot submenu chooses how the game
+  Costume Colours"); its Graphics submenu holds the graphics settings (below, "The graphics settings"); its Boot submenu chooses how the game
   starts (below, "The splash screen"); and its Championship submenu sets the number of matches in a championship run for
   every title (1 to 9; the original game's 9, saved in the settings file as `gChampionshipMatches`): the game reads it
   when a run starts (`port_championship_matches`, `src/game_sdk.c`), and a shorter run leaves out the first contenders
@@ -959,6 +963,62 @@ The file holds the save memory as the PC's game writes it: the values in the gam
 in the PC's byte order, so the file is not an emulator's `.sra` and cannot be swapped with one (docs/DECISIONS.md,
 D8). A run with `--headless`, a pad script or a pad file to replay uses no save file and starts with an empty save
 memory, so that it goes the same on every run; so does the developer match.
+
+### The graphics settings
+
+F1, Settings, Graphics changes what the window does with the game's picture (`src/graphics_settings.cpp`).
+LibUltraShip does the work; the port draws the items and keeps the values in range. Each is saved in the settings file
+under the name in the table. Left alone, they keep their starting values, the first in each row.
+
+| Setting | Name | Choices | Takes effect |
+|---|---|---|---|
+| Fullscreen (F11) | `Window.Fullscreen.Enabled` | off, on | at once |
+| Borderless fullscreen | `gSdlWindowedFullscreen` | off, on; OpenGL only, DirectX 11's fullscreen is always borderless | the next time fullscreen is turned on |
+| VSync | `gVsyncEnabled` | on, off; the game keeps its speed either way | at once |
+| Frame rate | `gFrameRate` | 30 (the game's), 60 (below, "60 pictures a second") | at once |
+| Internal resolution | `gInternalResolution` | 100 %, from 50 % to 200 % of the picture's size in the window | at once |
+| Anti-aliasing (MSAA) | `gMSAAValue` | off, 2, 4 or 8 samples a pixel, or as many as the graphics card can | at once |
+| Texture filter | `gTextureFilter` | three-point (the N64's), linear, none | from the next start or Reset |
+| Renderer | `Window.Backend.Id` | OpenGL, DirectX 11; on Windows only, where there are two | from the next start or Reset |
+
+The picture keeps its 4:3 shape. `CheckGraphicsSettings` corrects values that someone edited out of range before the
+window starts (test `graphics_settings`).
+
+### 60 pictures a second
+
+The game makes 30 frames a second, and everything in it is timed by them: its moves, its clock, its sound. With the
+frame rate at 60, the game still makes 30, and the window draws each frame's display list twice: first with every 3D
+thing halfway between where the frame before had it and where this frame has it, then as the game made it
+(`src/frame_blend.h`). The game's own picture is shown when it would be at 30, so the picture is not later than at 30;
+the halfway one comes a sixtieth of a second before it.
+
+Every 3D thing in the game is placed with one matrix: a work block's (`Nw2SceneWork`), which the frame's list loads
+with `gSPForceMatrix` (`func_80002454`), the block's object's place in the world times the camera (`func_80001EA8`).
+After each frame, `src/frame_scene.c` reads the camera (`D_80048288`) and every block of the scene's list
+(`D_80046860`) with its object, and the objects these hang from (a wrestler's 33 parts from its body, its hat from its
+head), all in full precision. For the halfway picture, `FrameBlender` puts each object halfway along the straight line
+from its place before to its place now, turned halfway round the shorter way and sized halfway; an object that hangs
+from another is blended on it, so the parts of a body that turns go round with it. Fast3D then draws the frame's list
+with these matrices in place of the blocks' own (the second argument of `Interpreter::Run`). Only the matrices change:
+the vertices, textures, colours, the HUD and the fades are the frame's own.
+
+What is not in both frames, or moved too far to have got there in between, is drawn as the frame has it. The limits
+come from measuring 21000 frames of the intro, the menus, the entrances and matches:
+
+- The camera cuts: it turns by more than 13 degrees or moves by more than 118 in one frame (the camera that follows the
+  action turns by up to 11.4 and moves by up to 108). Then nothing is blended.
+- An object moves by more than 190 (the fastest moving things, menu panels, move by up to 172), or one without a parent
+  turns by more than 90 degrees. What hangs from it stays too.
+- A body takes another pose: a fifth or more of its parts move that far or turn by more than 60 degrees (a strike or a
+  throw turns up to 6 of a wrestler's 33 parts that far, a change of pose 7 or more). One part alone may turn as far as
+  it likes: a kicking leg is on its way round.
+- A mesh whose triangles join parts of several blocks (one chain of blocks) is blended whole or not at all.
+
+Each picture is drawn in full, so 60 costs about twice the drawing of 30, and nothing more of the game. 60 is not used
+on a screen that shows fewer than 60 pictures a second, which would hold the game up, nor while the computer cannot
+draw them in time: after half a second of late frames it rests at 30 for ten seconds, then twice as long each time, up
+to five minutes (`FrameRate`). Screenshots, frame dumps and the monitors' copy (below) are taken from the game's own
+picture only. The test `frame_blend` checks the blending and the rests with frames it makes up.
 
 ### The splash screen
 

@@ -424,10 +424,11 @@ if(TARGET td_game_all)
     # whose td_game holds some of the same files, so src/resources.c is compiled into it directly. The linker options
     # give some functions their old names (game_vars_link.txt); Linux keeps sqrtf in libm.
     # src/dev/dev_records.c reads the game's records by their types, and src/dev/sound_player_game.c calls the game's
-    # sound functions for the Sound Player, so they are compiled with the game's settings.
-    add_library(td_dev_records OBJECT src/dev/dev_records.c src/dev/sound_player_game.c)
+    # sound functions for the Sound Player; src/frame_scene.c reads the frame's 3D blocks for the pictures between two
+    # frames. So they are compiled with the game's settings.
+    add_library(td_dev_records OBJECT src/dev/dev_records.c src/dev/sound_player_game.c src/frame_scene.c)
     td_game_code(td_dev_records)
-    target_include_directories(td_dev_records PRIVATE src/dev)
+    target_include_directories(td_dev_records PRIVATE src src/dev)
     target_compile_options(td_dev_records PRIVATE ${TD_GAME_WARNINGS})
     target_sources(turnbuckle-dive PRIVATE src/resources.c src/splash_faces.c src/audio/music_dump.c src/dev/dev_match.c
                    src/dev/dev_memory.c
@@ -700,13 +701,14 @@ if(TD_BUILD_HELLO)
 
     # What the programs that open a LibUltraShip window share: its start-up (src/context.cpp), drawing and checking
     # the game's picture (src/frame.cpp), the debug menu (src/debug.cpp), a port of its own for each game pad
-    # (src/pad_ports.cpp), the picture for the game's monitors (src/screen_copy.cpp) and whether OpenGL can draw here
-    # (src/opengl_check.cpp). PUBLIC: what links td_window also gets LibUltraShip and these settings. LibUltraShip keeps
+    # (src/pad_ports.cpp), the picture for the game's monitors (src/screen_copy.cpp), whether OpenGL can draw here
+    # (src/opengl_check.cpp), the graphics settings (src/graphics_settings.cpp) and the pictures between two of the game's
+    # frames (src/frame_blend.cpp). PUBLIC: what links td_window also gets LibUltraShip and these settings. LibUltraShip keeps
     # its GBI choice private; code that builds display lists must use the same one. Its headers include <windows.h> on
     # Windows, whose min and max macros would break std::min and std::max. f3d_o2r: the programs open f3d.o2r,
     # LibUltraShip's shaders, when they start.
     add_library(td_window STATIC src/context.cpp src/frame.cpp src/debug.cpp src/pad_ports.cpp src/screen_copy.cpp
-        src/opengl_check.cpp)
+        src/opengl_check.cpp src/graphics_settings.cpp src/frame_blend.cpp)
     target_link_libraries(td_window PUBLIC libultraship)
     target_include_directories(td_window PUBLIC src)
     target_compile_definitions(td_window PUBLIC F3DEX_GBI_2 $<$<PLATFORM_ID:Windows>:NOMINMAX>)
@@ -745,6 +747,23 @@ if(TD_BUILD_HELLO)
     target_link_libraries(test_opengl_check PRIVATE td_window)
     td_strict(test_opengl_check)
     add_test(NAME opengl_check COMMAND test_opengl_check)
+
+    # The pictures between two of the game's frames (src/frame_blend.h), with frames made by the test: no window needed
+    # (tests/frame_blend/main.cpp says what it checks).
+    add_executable(test_frame_blend tests/frame_blend/main.cpp)
+    target_link_libraries(test_frame_blend PRIVATE td_window)
+    td_strict(test_frame_blend)
+    add_test(NAME frame_blend COMMAND test_frame_blend)
+
+    # The graphics settings' values in the settings file (src/graphics_settings.h): no screen needed
+    # (tests/graphics_settings/main.cpp says what it checks). LUS_CVARS: LibUltraShip's own names for them, from its
+    # cmake/cvars.cmake, which the test compares with the port's.
+    add_executable(test_graphics_settings tests/graphics_settings/main.cpp)
+    target_link_libraries(test_graphics_settings PRIVATE td_window)
+    target_compile_definitions(test_graphics_settings PRIVATE
+        "LUS_CVARS=\"${CVAR_INTERNAL_RESOLUTION}\",\"${CVAR_MSAA_VALUE}\",\"${CVAR_TEXTURE_FILTER}\",\"${CVAR_VSYNC_ENABLED}\",\"${CVAR_SDL_WINDOWED_FULLSCREEN}\"")
+    td_strict(test_graphics_settings)
+    add_test(NAME graphics_settings COMMAND test_graphics_settings)
 
     if(TARGET td_game_all)
         # The developer match's window, the Match Inspector (src/dev/inspector.cpp): turnbuckle-dive --dev-match opens

@@ -2,6 +2,7 @@
 #include "screen_copy.h"
 
 #include <cstring>
+#include <utility>
 #include <vector>
 
 #include "fast/backends/gfx_rendering_api.h"
@@ -35,12 +36,14 @@ uint8_t* FramebufferAt(const Framebuffers& framebuffers, uintptr_t address) {
 bool ReadPicture(Fast::Interpreter& interp) {
     auto* rapi = interp.mRapi;
     // Where the picture is: in Fast3D's own framebuffer (mGameFb), which it fills, or in the window at the game's
-    // place in it. The choice is Interpreter::CopyFrameBuffer's, which shrinks into a framebuffer of the window's
-    // size, so it is made here again for a framebuffer of the N64's.
-    int source = interp.mRendersToFb ? interp.mGameFb : 0;
+    // place in it. With anti-aliasing, Fast3D's framebuffer holds several samples a pixel, which cannot be read or
+    // shrunk; Fast3D has made the finished picture from it by now, in the window when the picture has the window's
+    // size, else in a framebuffer of its own (mGameFbMsaaResolved). See Interpreter::Run.
+    bool antiAliased = interp.mMsaaLevel > 1;
     bool windowSized = interp.mCurDimensions.width == interp.mGameWindowViewport.width &&
                        interp.mCurDimensions.height == interp.mGameWindowViewport.height;
-    bool inWindow = source == 0 || (interp.mMsaaLevel > 1 && windowSized);
+    bool inWindow = !interp.mRendersToFb || (antiAliased && windowSized);
+    int source = inWindow ? 0 : antiAliased ? interp.mGameFbMsaaResolved : interp.mGameFb;
 
     sPixels.resize(kGameWidth * kGameHeight);
     if (std::strcmp(rapi->GetName(), "OpenGL") == 0) {
@@ -52,6 +55,11 @@ bool ReadPicture(Fast::Interpreter& interp) {
         int y0 = inWindow ? interp.mGameWindowViewport.y : 0;
         int x1 = x0 + (int)(inWindow ? interp.mGameWindowViewport.width : interp.mCurDimensions.width);
         int y1 = y0 + (int)(inWindow ? interp.mGameWindowViewport.height : interp.mCurDimensions.height);
+        // The finished picture has its rows in mGameFb's order, the top row first, but Fast3D marks its framebuffer
+        // as having the bottom row first, and CopyFramebuffer would turn it over. Swapped rows undo that.
+        if (source == interp.mGameFbMsaaResolved) {
+            std::swap(y0, y1);
+        }
         rapi->CopyFramebuffer(sSmallFb, source, x0, y0, x1, y1, 0, 0, kGameWidth, kGameHeight);
         rapi->ReadFramebufferToCPU(sSmallFb, kGameWidth, kGameHeight, sPixels.data());
         return true;
@@ -103,6 +111,8 @@ void CopyPictureForMonitors(Fast::Interpreter& interp, const Gfx* frame, const F
         use.drawnInto[2 * i] = (uint8_t)(pixel >> 8);
         use.drawnInto[2 * i + 1] = (uint8_t)pixel;
     }
+    // What the N64 has after it is the next framebuffer's first row: the same picture's, a frame or two away.
+    std::memcpy(use.drawnInto + kFramebufferBytes, use.drawnInto, kFramebufferMore);
 }
 
 } // namespace td

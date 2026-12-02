@@ -18,6 +18,7 @@
 
 #include <algorithm>
 #include <cerrno>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -44,7 +45,10 @@
 #include "fast/Fast3dWindow.h"
 #include "fast/interpreter.h"
 #include "frame.h"
+#include "frame_blend.h"
+#include "frame_scene.h"
 #include "game_sdk.h"
+#include "graphics_settings.h"
 #include "costume_colours.h"
 #include "move_list.h"
 #include "pad_ports.h"
@@ -70,11 +74,13 @@ namespace {
 struct Control {
     bool paused = false;
     int step = 0; // game frames still to run before pausing again
-    int slow = 1; // window frames per game frame
+    int slow = 1; // how many times each picture is shown
 };
 
 Control gControl;
 td::LibUltraShip gLus;
+td::FrameBlender gBlender; // for 60 pictures a second
+td::FrameRate gFrameRate;
 int gArgc;            // the program's command line (dev_inspector_set_command), for Reset
 char** gArgv;
 bool gResetAsked;     // the F1 menu's Reset was chosen; the next window frame restarts the program
@@ -346,6 +352,10 @@ constexpr const char* kBootScreen = "gBootScreen";
 void DrawGameSettings() {
     auto cvars = gLus.ctx->GetChildren().GetFirst<Ship::ConsoleVariable>();
 
+    if (ImGui::BeginMenu("Graphics")) {
+        td::DrawGraphicsSettings(gLus.window);
+        ImGui::EndMenu();
+    }
     // How the game starts, read when the program starts (so it applies from the next start or Reset).
     if (ImGui::BeginMenu("Boot")) {
         int boot = cvars->GetInteger(kBootScreen, DEV_BOOT_SCREEN_TURNBUCKLE_DIVE);
@@ -404,7 +414,9 @@ void DrawGameSettings() {
 // One window frame: the game's last frame, drawn by Fast3D from the frame's display list (game_sdk_frame), with the
 // GUI on top; or the GUI alone when the hand-off drew nothing (RunGuiOnly). EndFrame waits for the next frame at the
 // target rate. Textures the game changes in place are decoded again by Fast3D itself (LibUltraShip patch 0009).
-void DrawWindowFrame() {
+// At 60 pictures a second a frame is drawn twice, the first time with other matrices in place of the list's and own as
+// false: not the game's own picture, so no picture, list or monitor copy is taken from it.
+void DrawWindowFrame(const td::Matrices& matrices = {}, bool own = true) {
     auto window = gLus.window;
     uint32_t count = 0;
     uint32_t tasks = 0;
@@ -424,7 +436,7 @@ void DrawWindowFrame() {
     window->GetMouseStateManager()->StartFrame();
     window->GetGui()->StartDraw();
     window->StartFrame();
-    if (count != 0 && !gDumpPath.empty() && gFrames() >= gDumpFrame) {
+    if (own && count != 0 && !gDumpPath.empty() && gFrames() >= gDumpFrame) {
         std::FILE* out = std::fopen(gDumpPath.c_str(), "w");
 
         if (out != nullptr) {
@@ -436,7 +448,7 @@ void DrawWindowFrame() {
         gDumpPath.clear();
     }
     std::string capture;
-    if (count != 0 && !gCaptureFrames.empty()) {
+    if (own && count != 0 && !gCaptureFrames.empty()) {
         unsigned m = dev_records_match_frame();
         auto it = std::find(gCaptureFrames.begin(), gCaptureFrames.end(), m);
         if (it != gCaptureFrames.end()) {
@@ -455,22 +467,24 @@ void DrawWindowFrame() {
         auto interp = window->GetInterpreterWeak().lock();
         td::Framebuffers framebuffers;
 
-        interp->Run(static_cast<Gfx*>(const_cast<void*>(frame)), {});
-        // The monitors of the menus and of some entrance sets show the frame before (src/screen_copy.h).
-        game_sdk_framebuffers(framebuffers.at);
-        td::CopyPictureForMonitors(*interp, static_cast<const Gfx*>(frame), framebuffers);
+        interp->Run(static_cast<Gfx*>(const_cast<void*>(frame)), matrices);
+        if (own) {
+            // The monitors of the menus and of some entrance sets show the frame before (src/screen_copy.h).
+            game_sdk_framebuffers(framebuffers.at);
+            td::CopyPictureForMonitors(*interp, static_cast<const Gfx*>(frame), framebuffers);
+        }
     } else {
         window->RunGuiOnly();
     }
     window->GetGui()->EndDraw();
-    if (!gShotPath.empty() && gFrames() >= gShotFrame) {
+    if (own && !gShotPath.empty() && gFrames() >= gShotFrame) {
         SaveScreenshot(gShotPath);
         gShotPath.clear();
     }
     if (!capture.empty()) {
         SaveScreenshot(capture + ".png");
     }
-    if (gShotEvery != 0 && count != 0 && gFrames() >= gShotNext) {
+    if (own && gShotEvery != 0 && count != 0 && gFrames() >= gShotNext) {
         char name[32];
 
         std::snprintf(name, sizeof(name), "-%05u.png", gFrames());
@@ -480,9 +494,27 @@ void DrawWindowFrame() {
     window->EndFrame();
     dev_match_alive();
     // The Gfx Debugger's Debug button (F1, Debug, Gfx Debugger) holds this frame until its Resume Game button.
-    if (count != 0) {
+    if (own && count != 0) {
         td::HoldForGfxDebugger(window, static_cast<Gfx*>(const_cast<void*>(frame)), dev_match_alive);
     }
+}
+
+// Keeps the frame the game handed over, to blend the next one with, and says whether this one may be drawn twice.
+bool ReadFrameForBlending() {
+    uint32_t count = 0;
+    uint32_t tasks = 0;
+    auto cvars = gLus.ctx->GetChildren().GetFirst<Ship::ConsoleVariable>();
+    bool wanted = td::ValidFrameRate(cvars->GetInteger(td::kFrameRate, 30)) == 60;
+    bool sixty = gFrameRate.Sixty(wanted, gLus.window->GetCurrentRefreshRate());
+
+    game_sdk_frame(&count, &tasks);
+    if (!sixty || count == 0) {
+        gBlender.Forget();
+        return sixty;
+    }
+    frame_scene_read(&gBlender.Scene());
+    gBlender.Next();
+    return true;
 }
 
 void AddConsoleCommands() {
@@ -528,7 +560,7 @@ extern "C" int dev_inspector_start(void) {
         return -1;
     }
     // The game's picture, 480x240 shown at 4:3 (src/context.h). The N64 runs a match at 30 frames a second; one window
-    // frame per game frame keeps that speed.
+    // frame per game frame keeps that speed, or two at 60 pictures a second (dev_inspector_frame).
     td::ShowGamePicture(gLus.window, false);
     gLus.window->SetTargetFps(30);
     auto cvars = gLus.ctx->GetChildren().GetFirst<Ship::ConsoleVariable>();
@@ -581,11 +613,29 @@ extern "C" void dev_inspector_frame(void* user) {
     }
     // Frames the window leaves out (dev_inspector_skip_frames): the game runs them at once, unseen.
     if (gFrames != nullptr && gFrames() < gSkipUntil) {
+        gBlender.Forget();
         return;
     }
     td::PlayerConsoleGameFrame();
+    // At 60 pictures a second, first the one halfway from the frame before; where nothing can be blended, this frame's
+    // own in its place (src/frame_blend.h).
+    auto start = std::chrono::steady_clock::now();
+    bool sixty = ReadFrameForBlending();
+    gLus.window->SetTargetFps(sixty ? 60 : 30);
+    if (sixty) {
+        td::Matrices halfway = gBlender.Blend(0.5f);
+
+        for (int i = 0; i < gControl.slow; i++) {
+            DrawWindowFrame(halfway, false);
+        }
+    }
     for (int i = 0; i < gControl.slow; i++) {
         DrawWindowFrame();
+    }
+    if (sixty && gControl.slow == 1) {
+        std::chrono::duration<double, std::milli> took = std::chrono::steady_clock::now() - start;
+
+        gFrameRate.FrameTook(took.count());
     }
     while (gControl.paused && gControl.step == 0) {
         DrawWindowFrame();
@@ -600,7 +650,7 @@ extern "C" void dev_inspector_splash(const uint8_t* faces) {
     if (gLus.window == nullptr) {
         return;
     }
-    // The splash turns its cube at 60 frames a second; the game's frames go at 30.
+    // The splash turns its cube at 60 frames a second; the game's frames go at 30 (dev_inspector_frame).
     gLus.window->SetTargetFps(60);
     bool open = td::RunSplash(gLus.window, faces, [] {
         auto deck = gLus.ctx->GetChildren().GetFirst<LUS::ControlDeck>();
