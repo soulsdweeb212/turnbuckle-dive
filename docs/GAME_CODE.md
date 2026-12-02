@@ -741,7 +741,9 @@ find bugs (`--seed 1`, `--seed 2` and so on).
   0x905 and 0x20A at first), whose moves each takes (`--moves-from`, 0x001 and 0 at first: the truck driver with
   Sting's moves) and whether you play the first one on controller 1 or the CPU plays both, then starts the match in the
   window under the debugger. Run Without Debugging (Ctrl+F5) starts the same without the debugger.
-  [CHARACTERS.md](CHARACTERS.md) lists the ids.
+  [CHARACTERS.md](CHARACTERS.md) lists the ids. VS Code fills each question with what was typed in it last time, not
+  the value above, so Enter repeats the last match; to change it, clear the box and type the new ids. A wrong id ends
+  the program before the window opens, with a message in the Terminal panel that says which one.
 - "Debug Turnbuckle Dive: dev boot" starts `--dev-boot 216000` under the debugger: the game's boot and its menus, so any
   mode and wrestlers can be chosen there and played with your controls (216000 frames is two hours of the game's time;
   the program then ends). Both entries run the program in its build folder, so they use that folder's settings file and
