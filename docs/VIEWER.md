@@ -31,7 +31,9 @@ cd build/debug
 
 It looks for the ROM as `turnbuckle-dive` does: the path given as the last argument, else the file named by `TD_ROM`,
 else `baserom.z64` in the current folder, else in the decompilation's folder. It writes `logs/viewer.log`,
-`viewer.cfg.json` and `imgui.ini` beside itself, in its build folder.
+`viewer.cfg.json` and `imgui.ini` beside itself, in its build folder. The check (`--check`) writes its own,
+`logs/viewer-check.log` and `viewer-check.cfg.json`, and opens a small window, 480x360, the smallest it works at: so it
+neither opens at the size the viewer's window was last given, which may fill the screen, nor changes that size.
 
 | Command | What it does |
 |---|---|
@@ -191,15 +193,16 @@ Each pixel must have the colour the tool works out, and pixels where the tool sa
 drawn. Where a triangle's edge or a texel's edge passes close to a pixel's middle, the tool allows the colour on each
 side, because the framebuffer pixel that is read back for a picture pixel does not have its middle exactly there (the
 check needs a framebuffer of at least 960x480 pixels; it draws at twice the window's resolution, in the picture's 4:3
-shape, so a window at least 480 pixels wide and 360 high gives one, and as Fast3D gives its framebuffer at most 4320
-rows, the window must be at most 2160 high, or 2880 wide when it is taller than 4:3; the tool's comments give the
-distances). In the same way, where two surfaces of the head are so near each other in depth at a pixel that either
-could be in front where the GPU looks, as where the face and the lower part of the head cross, the tool allows the
-colour of each. A colour may be 1 off in each of its red, green and blue (5 bits each as they read back), because
-LibUltraShip scales 5-bit colours to 8 bits for the GPU. Each line of the check's output says what was compared and
-whether it passed; the viewer ends with exit code 0 when all passed, and 2 when one failed. All subjects need the ROM,
-and the check exits with code 77 when it finds none. A reference that is not what the check expects (written by an
-older or newer tool, or changed by hand) ends the check with a message naming the part that is wrong.
+shape, so a window at least 480 pixels wide and 360 high gives one (the check's window opens at that size), and as
+Fast3D gives its framebuffer at most 4320 rows, the window must be at most 2160 high, or 2880 wide when it is taller
+than 4:3; the tool's comments give the distances). In the same way, where two surfaces of the head are so near each
+other in depth at a pixel that either could be in front where the GPU looks, as where the face and the lower part of the
+head cross, the tool allows the colour of each. A colour may be 1 off in each of its red, green and blue (5 bits each as
+they read back), because LibUltraShip scales 5-bit colours to 8 bits for the GPU. Each line of the check's output says
+what was compared and whether it passed; the viewer ends with exit code 0 when all passed, and 2 when one failed. All
+subjects need the ROM, and the check exits with code 77 when it finds none. A reference that is not what the check
+expects (written by an older or newer tool, or changed by hand) ends the check with a message naming the part that is
+wrong.
 
 The test `viewer_check` runs the check, after the test `viewer_reference` has run the tool. From this repository's
 folder:

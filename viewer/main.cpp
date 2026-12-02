@@ -55,6 +55,10 @@ namespace {
 
 constexpr uint32_t kWidth = td::kGameWidth;
 constexpr uint32_t kHeight = td::kGameHeight;
+// The check's window: the smallest the check works at (docs/VIEWER.md, "The check"), the picture's 4:3 shape at the
+// game's width, which Fast3D draws at kReadBackResolution, twice, to the 960x480 pixels ReadFrame needs and more.
+constexpr int kCheckWindowWidth = 480;
+constexpr int kCheckWindowHeight = 360;
 
 // A part of a head, or any model: a mesh, its texture and the texture's palette.
 struct PartIds {
@@ -1206,8 +1210,12 @@ int main(int argc, char** argv) {
 
     td::PreferWslGpu();
     // A --check run, as CTest starts it, may have nobody watching to close the crash handler's message box, so it has
-    // no crash handler, and a crash ends the viewer at once.
-    td::LibUltraShip lus = td::StartLibUltraShip("viewer", !options.check);
+    // no crash handler, and a crash ends the viewer at once. It has a settings file and a log of its own
+    // (viewer-check.cfg.json, logs/viewer-check.log), and its window opens at kCheckWindowWidth x kCheckWindowHeight:
+    // so it neither takes the size the viewer's own window was last given, which may cover the screen, nor changes it.
+    td::LibUltraShip lus = options.check ? td::StartLibUltraShip("viewer-check", false, kCheckWindowWidth,
+                                                                 kCheckWindowHeight)
+                                         : td::StartLibUltraShip("viewer", true);
     if (lus.window == nullptr) {
         viewer_close_rom();
         return 1;
