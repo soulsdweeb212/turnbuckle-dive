@@ -463,7 +463,7 @@ int main(int argc, char **argv) {
         int result;
 
         /* A wrong character id ends the program with its message here, before any window opens. */
-        if (!dev_match_check_ids(&match_options)) {
+        if (!dev_match_check_ids(&rom, &match_options)) {
             rom_free(&rom);
             return 2;
         }

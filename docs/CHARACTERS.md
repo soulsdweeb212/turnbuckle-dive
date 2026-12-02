@@ -15,6 +15,9 @@ face, costumes, colours) by its id, and its profile, moves and animations as thr
 
 - `--wrestlers ID,ID,...` puts the characters in the developer match: `--wrestlers 0x905,0x20A`. Ids are hexadecimal,
   with or without `0x` (`905,20A` is the same); one that is not in the list below ends the program with a message.
+  Both options take ids from the Id column, not the numbers of the Profile column, which look alike: a profile number
+  is refused with the id of a character that has it (`0x1F7` is Sting's profile, so `0x001`). A few numbers are both:
+  `0x206` is Scott Steiner's id and also the truck driver's profile number, and as an id it means Scott Steiner.
 - `--moves-from ID,ID,...` gives each of them, in the same order, another character's profile, moves and animations;
   0 keeps its own. It keeps its own look, name and sounds: `--wrestlers 0x905,0x20A --moves-from 0x001,0` is the truck
   driver with Sting's moves.

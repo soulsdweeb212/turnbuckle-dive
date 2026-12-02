@@ -130,20 +130,55 @@ static uint16_t *character_entry(int32_t id) {
     return list + ((id & 0xFF) - 1);
 }
 
-int dev_match_check_ids(const DevMatchOptions *o) {
+/* The ROM's copy of D_80038A64: 10 N64 addresses (main's RAM, kMainRamToRom below the ROM's) of the banks' u16 lists,
+ * read from the ROM itself, so that it works before the game's variables are loaded. */
+#define ROM_CHARACTER_TABLE 0x39664u
+#define MAIN_RAM_TO_ROM 0x7FFFF400u
+
+/* The first character whose profile is the resource n, from the ROM's character table; 0 if none. A number given where
+ * a character id is wanted may be a profile number, from the Profile column of docs/CHARACTERS.md. */
+static int32_t profile_owner(const Rom *rom, uint32_t n) {
+    unsigned bank, entry;
+
+    for (bank = 0; bank < 10; bank++) {
+        const uint8_t *at = rom->data + ROM_CHARACTER_TABLE + 4 * bank;
+        uint32_t list = ((uint32_t)at[0] << 24 | (uint32_t)at[1] << 16 | (uint32_t)at[2] << 8 | at[3]) - MAIN_RAM_TO_ROM;
+
+        for (entry = 0; entry < kBankSizes[bank] && list + 2 * entry + 1 < rom->size; entry++) {
+            if (((uint32_t)rom->data[list + 2 * entry] << 8 | rom->data[list + 2 * entry + 1]) == n) {
+                return (int32_t)(bank << 8 | (entry + 1));
+            }
+        }
+    }
+    return 0;
+}
+
+/* Says that the option's id is not a character, and what it is if it is a profile number. */
+static void not_a_character(const Rom *rom, const char *option, int32_t id) {
+    const int32_t owner = rom != NULL ? profile_owner(rom, (uint32_t)id) : 0;
+
+    if (owner != 0) {
+        fprintf(stderr, "%s: 0x%03X is a profile number (the Profile column), not a character id: it is the profile of "
+                        "character 0x%03X, so give 0x%03X (the Id column of docs/CHARACTERS.md)\n",
+                option, (unsigned)id, (unsigned)owner, (unsigned)owner);
+    } else {
+        fprintf(stderr, "%s: 0x%03X is not one of the game's characters (the Id column of docs/CHARACTERS.md lists "
+                        "them)\n", option, (unsigned)id);
+    }
+}
+
+int dev_match_check_ids(const Rom *rom, const DevMatchOptions *o) {
     int32_t characters[4];
     int i, j;
 
     match_characters(o, characters);
     for (i = 0; i < 4; i++) {
         if (characters[i] != -1 && !character_held(characters[i])) {
-            fprintf(stderr, "--wrestlers: 0x%03X is not one of the game's characters (docs/CHARACTERS.md lists them)\n",
-                    (unsigned)characters[i]);
+            not_a_character(rom, "--wrestlers", characters[i]);
             return 0;
         }
         if (o->moves_from[i] > 0 && !character_held(o->moves_from[i])) {
-            fprintf(stderr, "--moves-from: 0x%03X is not one of the game's characters (docs/CHARACTERS.md lists them)\n",
-                    (unsigned)o->moves_from[i]);
+            not_a_character(rom, "--moves-from", o->moves_from[i]);
             return 0;
         }
     }
@@ -637,7 +672,7 @@ int dev_match_run(const Rom *rom, const DevMatchOptions *options) {
     struct timespec started, ended;
 
     g_options = options != NULL ? options : &none;
-    if (!dev_match_check_ids(g_options)) {
+    if (!dev_match_check_ids(rom, g_options)) {
         return 1;
     }
     g_hide_groups = g_options->hide_groups;
