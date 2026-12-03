@@ -463,9 +463,9 @@ without a depth buffer, so that order alone decides which object covers which.
   every title (1 to 9; the original game's 9, saved in the settings file as `gChampionshipMatches`): the game reads it
   when a run starts (`port_championship_matches`, `src/game_sdk.c`), and a shorter run leaves out the first contenders
   and still ends with the title match. Its "Cruiserweight: all groups" box (`gCruiserweightAllGroups`; off, as in the
-  original game) opens the Cruiserweight title to every group: its character select shows the 9 pages the other titles
-  show in place of its own two (`docs/CHARACTERS.md`, "The groups"), and its 8 contenders are drawn from every wrestler,
-  not only from its list of 14 cruiserweights (`port_cruiserweight_all_groups`). Without a window (`--headless`, the
+  original game) lets a wrestler of any group enter the Cruiserweight title: its character select shows the 9 pages
+  the other titles show in place of its own two (`docs/CHARACTERS.md`, "The groups"), while its 8 contenders are still
+  drawn from its list of 14 cruiserweights (`port_cruiserweight_all_groups`). Without a window (`--headless`, the
   tests) a run has 9 matches and the Cruiserweight title keeps its own pages. Its Debug menu opens the Match Inspector,
   the Player Console (below, "The Player Console"), the Move List (below, "The Move List"), the Sound Test and
   LibUltraShip's Console, Stats and Gfx Debugger. At the bar's right-hand end, Quit closes the window and ends the

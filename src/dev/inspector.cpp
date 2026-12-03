@@ -13,7 +13,7 @@
 // changes the slow motion (1, 2, 4, 8 window frames per game frame). F1 shows the menu bar: its Settings menu opens the
 // Input Editor and holds the graphics settings; its Enhancements menu opens the Costume Colours
 // (src/dev/costume_colours.cpp) and the Sound Player (src/dev/sound_player.cpp) and holds how the game boots and the
-// championship settings (a run's length, the Cruiserweight title open to every group); its Debug menu opens this
+// championship settings (a run's length, entrants of any group in the Cruiserweight title); its Debug menu opens this
 // window, the Player Console, the Move List (src/dev/move_list.cpp), the Sound Test and LibUltraShip's Console, Stats
 // and Gfx Debugger. The console also takes the commands pause, step [frames], slowmo [factor] and reset.
 #include "inspector.h"
@@ -344,8 +344,8 @@ void SaveScreenshot(const std::string& path) {
 
 // The settings file's name for the number of matches in a championship run (game_sdk_set_championship_matches).
 constexpr const char* kChampionshipMatches = "gChampionshipMatches";
-// The settings file's name for the Cruiserweight title open to every group (game_sdk_set_cruiserweight_all_groups):
-// 1 open, 0 (the default) as in the original game.
+// The settings file's name for entrants of any group in the Cruiserweight title
+// (game_sdk_set_cruiserweight_all_groups): 1 open, 0 (the default) as in the original game.
 constexpr const char* kCruiserweightAllGroups = "gCruiserweightAllGroups";
 // The settings file's name for how the game boots (dev_inspector_boot_screen): DEV_BOOT_SCREEN_ORIGINAL or
 // DEV_BOOT_SCREEN_TURNBUCKLE_DIVE.
@@ -362,7 +362,7 @@ void DrawSettings() {
 // The game's settings in the F1 menu's Enhancements menu, after its windows, each group in a submenu of its own. Each
 // takes effect at once in the port and is saved to the settings file when the choice is made or the slider let go.
 // The game reads the run's length when a championship run starts (every title: U.S., Cruiserweight, Tag Team, World),
-// and the Cruiserweight title's groups as its select opens and when the run's contenders are drawn.
+// and the Cruiserweight title's groups as its select opens and when a player goes back to an earlier choice.
 void DrawEnhancements() {
     auto cvars = gLus.ctx->GetChildren().GetFirst<Ship::ConsoleVariable>();
 
@@ -400,9 +400,10 @@ void DrawEnhancements() {
             cvars->Save();
             game_sdk_set_cruiserweight_all_groups(allGroups ? 1 : 0);
         }
-        ImGui::SetItemTooltip("Opens the Cruiserweight title to every group: its character select shows the 9 pages\n"
-                              "the other titles show, in place of its two Cruiserweight pages, and its contenders\n"
-                              "come from every group (the original game: off). From the next Cruiserweight run.");
+        ImGui::SetItemTooltip("Lets a wrestler of any group enter the Cruiserweight title: its character select shows\n"
+                              "the 9 pages the other titles show, in place of its two Cruiserweight pages. The\n"
+                              "opponents are still the title's 14 cruiserweights (the original game: off). From the\n"
+                              "next Cruiserweight run.");
         ImGui::EndMenu();
     }
 }

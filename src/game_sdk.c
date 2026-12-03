@@ -91,8 +91,8 @@ uint32_t guRandom(void); /* the game's own (src/main/guRandom.c) */
 
 /* ---- The port's settings ----
  * The game's code reads these through port.h. A championship run has 9 matches in the original game; the window's
- * Enhancements menu can make it shorter (game_sdk_set_championship_matches), and can open the Cruiserweight title to
- * every group (game_sdk_set_cruiserweight_all_groups). */
+ * Enhancements menu can make it shorter (game_sdk_set_championship_matches), and can let a wrestler of any group enter
+ * the Cruiserweight title (game_sdk_set_cruiserweight_all_groups). */
 static int g_championship_matches = 9;
 static int g_cruiserweight_all_groups = 0;
 
