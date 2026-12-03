@@ -455,22 +455,29 @@ without a depth buffer, so that order alone decides which object covers which.
 
 - F6 pauses and resumes the match, F7 runs one frame and pauses, F8 slows it down (each frame shown 1, 2, 4 or 8 times).
   The same buttons are in the window, and the console (F1, Debug, Console) takes `pause`, `step 10` and `slowmo 4`.
-- F1 shows the menu bar. Its Settings menu opens the Input Editor (the controls) and the Costume Colours (below, "The
-  Costume Colours"); its Graphics submenu holds the graphics settings (below, "The graphics settings"); its Boot submenu chooses how the game
+- F1 shows the menu bar, with three menus, as Ship of Harkinian has them: the program's own settings, what the port adds
+  to the game, and the debugging tools. Its Settings menu opens the Input Editor (the controls), and its Graphics
+  submenu holds the graphics settings (below, "The graphics settings"). Its Enhancements menu opens the Costume Colours
+  (below, "The Costume Colours") and the Sound Player (below, "The Sound Player"); its Boot submenu chooses how the game
   starts (below, "The splash screen"); and its Championship submenu sets the number of matches in a championship run for
   every title (1 to 9; the original game's 9, saved in the settings file as `gChampionshipMatches`): the game reads it
   when a run starts (`port_championship_matches`, `src/game_sdk.c`), and a shorter run leaves out the first contenders
-  and still ends with the title match. Without a window (`--headless`, the tests) a run has 9 matches. Its Debug menu
-  opens the Match Inspector, the Player Console (below, "The Player Console"), the Move List (below, "The Move List"), the Sound Player (below, "The Sound Player"),
-  the Sound Test and LibUltraShip's Console, Stats and Gfx Debugger. At the bar's right-hand end, Quit closes
-  the window and ends the program, and Reset starts the program again with the same options, so the game boots afresh
-  (as the Boot setting says), as after a console's reset button (Ctrl+R and the console's `reset` do the same). The game
-  cannot be started over inside the program: its boot loop never returns, and its variables have changed since the ROM
-  filled them. While the bar shows, the mouse cursor stays visible; otherwise it hides a few seconds after the mouse
-  last moved, except under a debugger, where it always stays visible (stopped at a breakpoint, the program runs no
-  frames that could show it again), and under WSL. Under WSL the window opens on WSLg's Wayland display: on its X11
-  display no cursor shows over the window (`src/context.cpp`; setting `SDL_VIDEO_DRIVER=x11` chooses X11 anyway). The Gfx Debugger's Debug button holds the match on its current frame and lists the
-  frame's commands as a tree; clicking one draws the frame only up to it. Resume Game lets the match go on.
+  and still ends with the title match. Its "Cruiserweight: all groups" box (`gCruiserweightAllGroups`; off, as in the
+  original game) opens the Cruiserweight title to every group: its character select shows the 9 pages the other titles
+  show in place of its own two (`docs/CHARACTERS.md`, "The groups"), and its 8 contenders are drawn from every wrestler,
+  not only from its list of 14 cruiserweights (`port_cruiserweight_all_groups`). Without a window (`--headless`, the
+  tests) a run has 9 matches and the Cruiserweight title keeps its own pages. Its Debug menu opens the Match Inspector,
+  the Player Console (below, "The Player Console"), the Move List (below, "The Move List"), the Sound Test and
+  LibUltraShip's Console, Stats and Gfx Debugger. At the bar's right-hand end, Quit closes the window and ends the
+  program, and Reset starts the program again with the same options, so the game boots afresh (as the Boot setting
+  says), as after a console's reset button (Ctrl+R and the console's `reset` do the same). The game cannot be started
+  over inside the program: its boot loop never returns, and its variables have changed since the ROM filled them. While
+  the bar shows, the mouse cursor stays visible; otherwise it hides a few seconds after the mouse last moved, except
+  under a debugger, where it always stays visible (stopped at a breakpoint, the program runs no frames that could show
+  it again), and under WSL. Under WSL the window opens on WSLg's Wayland display: on its X11 display no cursor shows
+  over the window (`src/context.cpp`; setting `SDL_VIDEO_DRIVER=x11` chooses X11 anyway). The Gfx Debugger's Debug
+  button holds the match on its current frame and lists the frame's commands as a tree; clicking one draws the frame
+  only up to it. Resume Game lets the match go on.
 - Closing the window ends the program.
 
 The inspector only reads the game's records, through `src/dev/dev_records.c`, which is compiled with the game's
@@ -478,10 +485,10 @@ settings. It runs inside the game's frame hand-off, on the game's thread, while 
 
 ### The Sound Player
 
-The Sound Player (`src/dev/sound_player.cpp`; F1, Debug, Sound Player) plays any of the game's songs, sound effects and
-menu sounds while the game runs, each with a Play button in one of three tabs. It plays them with the game's own sound
-functions, those its screens call (`src/dev/sound_player_game.c`, compiled with the game's settings), so they go
-through the game's code and then the port's music player just as the game's own do:
+The Sound Player (`src/dev/sound_player.cpp`; F1, Enhancements, Sound Player) plays any of the game's songs, sound
+effects and menu sounds while the game runs, each with a Play button in one of three tabs. It plays them with the game's
+own sound functions, those its screens call (`src/dev/sound_player_game.c`, compiled with the game's settings), so they
+go through the game's code and then the port's music player just as the game's own do:
 
 - Songs, by the game's song number (1 to 21, with the resource each is kept in, from the song table `D_80030D0C`):
   started with `func_8000E55C`, the function the menus and the match call at every frame with the song they want. It
@@ -572,14 +579,14 @@ values.
 
 ### The Costume Colours
 
-The Costume Colours window (`src/dev/costume_colours.cpp`; F1, Settings, Costume Colours) gives a wrestler's costume
+The Costume Colours window (`src/dev/costume_colours.cpp`; F1, Enhancements, Costume Colours) gives a wrestler's costume
 any colour, picked on a colour wheel, in place of the colours the game's Costume Change menu offers. The game colours a
-costume by its palettes: each body part's palette marks some of its colours with a key, green for colour 1 and blue
-for colour 2, and `func_8000B884` replaces each marked colour with a shade of the colour the menu chose (one of 15 rows
-of 16 shades, lightest first, in the game's colour table, resource 0xA51), or leaves it as painted. So colour 1 is not
-one piece of the costume but every part the costume's artist marked green, which differs from costume to costume:
-Sting's colour 1 is his tights and colour 2 a red trim on two parts, while his face paint is not marked and keeps its
-colour; Hollywood Hogan's colour 1 is his tights and colour 2 their white lettering.
+costume by its palettes: each body part's palette marks some of its colours with a key, green for colour 1 and blue for
+colour 2, and `func_8000B884` replaces each marked colour with a shade of the colour the menu chose (one of 15 rows of
+16 shades, lightest first, in the game's colour table, resource 0xA51), or leaves it as painted. So colour 1 is not one
+piece of the costume but every part the costume's artist marked green, which differs from costume to costume: Sting's
+colour 1 is his tights and colour 2 a red trim on two parts, while his face paint is not marked and keeps its colour;
+Hollywood Hogan's colour 1 is his tights and colour 2 their white lettering.
 
 On PC, `func_8000B884` first asks the port for the wrestler's own colour (`port_costume_ramp`, `src/game_sdk.c`). The
 port turns it into 16 shades shaped as the game's own rows: shade 7 is the colour itself, the lighter shades go toward
@@ -1031,7 +1038,7 @@ picture only. The test `frame_blend` checks the blending and the rests with fram
 
 ### The splash screen
 
-F1, Settings, Boot chooses how the game starts; the settings file keeps the choice as `gBootScreen`, and it applies
+F1, Enhancements, Boot chooses how the game starts; the settings file keeps the choice as `gBootScreen`, and it applies
 from the next start or Reset:
 
 - **Original** (0): as on the N64, the game's legal screen first.

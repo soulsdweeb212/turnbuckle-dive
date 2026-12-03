@@ -11,9 +11,11 @@
 //
 // Keys, in the window: F5 shows and hides the inspector, F6 pauses and resumes, F7 runs one frame and pauses, F8
 // changes the slow motion (1, 2, 4, 8 window frames per game frame). F1 shows the menu bar: its Settings menu opens the
-// Input Editor and the Costume Colours (src/dev/costume_colours.cpp), its Debug menu this window, the Move List (src/dev/move_list.cpp), the Sound Player (src/dev/sound_player.cpp), the Sound Test and LibUltraShip's Console, Stats and
-// Gfx Debugger. The console also takes
-// the commands pause, step [frames], slowmo [factor] and reset.
+// Input Editor and holds the graphics settings; its Enhancements menu opens the Costume Colours
+// (src/dev/costume_colours.cpp) and the Sound Player (src/dev/sound_player.cpp) and holds how the game boots and the
+// championship settings (a run's length, the Cruiserweight title open to every group); its Debug menu opens this
+// window, the Player Console, the Move List (src/dev/move_list.cpp), the Sound Test and LibUltraShip's Console, Stats
+// and Gfx Debugger. The console also takes the commands pause, step [frames], slowmo [factor] and reset.
 #include "inspector.h"
 
 #include <algorithm>
@@ -342,20 +344,28 @@ void SaveScreenshot(const std::string& path) {
 
 // The settings file's name for the number of matches in a championship run (game_sdk_set_championship_matches).
 constexpr const char* kChampionshipMatches = "gChampionshipMatches";
+// The settings file's name for the Cruiserweight title open to every group (game_sdk_set_cruiserweight_all_groups):
+// 1 open, 0 (the default) as in the original game.
+constexpr const char* kCruiserweightAllGroups = "gCruiserweightAllGroups";
 // The settings file's name for how the game boots (dev_inspector_boot_screen): DEV_BOOT_SCREEN_ORIGINAL or
 // DEV_BOOT_SCREEN_TURNBUCKLE_DIVE.
 constexpr const char* kBootScreen = "gBootScreen";
 
-// The game's settings in the F1 menu's Settings menu, each group in a submenu of its own. Each takes effect at once in
-// the port and is saved to the settings file when the slider is let go. The game reads the run's length when a
-// championship run starts (every title: U.S., Cruiserweight, Tag Team, World).
-void DrawGameSettings() {
-    auto cvars = gLus.ctx->GetChildren().GetFirst<Ship::ConsoleVariable>();
-
+// The F1 menu's Settings menu, after the Input Editor: the graphics settings, in a submenu of their own.
+void DrawSettings() {
     if (ImGui::BeginMenu("Graphics")) {
         td::DrawGraphicsSettings(gLus.window);
         ImGui::EndMenu();
     }
+}
+
+// The game's settings in the F1 menu's Enhancements menu, after its windows, each group in a submenu of its own. Each
+// takes effect at once in the port and is saved to the settings file when the choice is made or the slider let go.
+// The game reads the run's length when a championship run starts (every title: U.S., Cruiserweight, Tag Team, World),
+// and the Cruiserweight title's groups as its select opens and when the run's contenders are drawn.
+void DrawEnhancements() {
+    auto cvars = gLus.ctx->GetChildren().GetFirst<Ship::ConsoleVariable>();
+
     // How the game starts, read when the program starts (so it applies from the next start or Reset).
     if (ImGui::BeginMenu("Boot")) {
         int boot = cvars->GetInteger(kBootScreen, DEV_BOOT_SCREEN_TURNBUCKLE_DIVE);
@@ -382,6 +392,17 @@ void DrawGameSettings() {
         }
         ImGui::SetItemTooltip("Matches in a championship run, the title match last (the original game: 9).\n"
                               "A shorter run leaves out the first contenders. It takes effect when a run starts.");
+
+        bool allGroups = cvars->GetInteger(kCruiserweightAllGroups, 0) != 0;
+
+        if (ImGui::Checkbox("Cruiserweight: all groups", &allGroups)) {
+            cvars->SetInteger(kCruiserweightAllGroups, allGroups ? 1 : 0);
+            cvars->Save();
+            game_sdk_set_cruiserweight_all_groups(allGroups ? 1 : 0);
+        }
+        ImGui::SetItemTooltip("Opens the Cruiserweight title to every group: its character select shows the 9 pages\n"
+                              "the other titles show, in place of its two Cruiserweight pages, and its contenders\n"
+                              "come from every group (the original game: off). From the next Cruiserweight run.");
         ImGui::EndMenu();
     }
 }
@@ -579,10 +600,13 @@ extern "C" int dev_inspector_start(void) {
             td::Rumble(*deck, channel, on != 0);
         }
     });
-    // The game's settings, kept in the settings file: read now, and changed from the Settings menu.
+    // The game's settings, kept in the settings file: read now, and changed from the Enhancements menu.
     game_sdk_set_championship_matches(cvars->GetInteger(kChampionshipMatches, 9));
-    td::AddDebugMenu(gLus.window, { "Match Inspector", td::kPlayerConsoleWindow, td::kMoveListWindow, td::kSoundPlayerWindow, td::kSoundTestWindow }, { "Input Editor", td::kCostumeColoursWindow },
-                     [] { gResetAsked = true; }, DrawGameSettings);
+    game_sdk_set_cruiserweight_all_groups(cvars->GetInteger(kCruiserweightAllGroups, 0));
+    td::AddDebugMenu(gLus.window,
+                     { "Match Inspector", td::kPlayerConsoleWindow, td::kMoveListWindow, td::kSoundTestWindow },
+                     { "Input Editor" }, [] { gResetAsked = true; }, DrawSettings,
+                     { td::kCostumeColoursWindow, td::kSoundPlayerWindow }, DrawEnhancements);
     AddConsoleCommands();
     return 0;
 }

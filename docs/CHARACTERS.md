@@ -64,7 +64,9 @@ screen draws above the page (`func_800A2B5C`); the logos' text gives the groups 
 The select screen steps through tables `0x00` to `0x08`. The character select of the Cruiserweight championship shows
 tables `0x0B` and `0x0C` instead (`func_800B0DD4`, for a title with flag `0x2000`), seven wrestlers each; besides the
 WCW 4 wrestlers they hold Benoit (WCW 1), Disco Inferno (WCW 2), La Parka (WCW 3), Kidman and Lodi (Raven's Flock). The
-managers' and valets' tables carry the Cruiserweight 2 logo (`0x0C4`).
+managers' and valets' tables carry the Cruiserweight 2 logo (`0x0C4`). In the port, F1, Enhancements, Championship,
+"Cruiserweight: all groups" makes the Cruiserweight championship show the 9 pages instead, and draw its contenders from
+every group.
 
 ## The Profile column
 

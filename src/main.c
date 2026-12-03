@@ -425,9 +425,10 @@ int main(int argc, char **argv) {
             if (dump != NULL) {
                 dev_inspector_dump(dump, dump_frame);
             }
-            /* The Turnbuckle Dive boot (F1, Settings, Boot): the splash screen in place of the game's legal screen and
-             * THQ logo, unless the run is scripted or saves pictures. The game's first 220 frames are those two
-             * screens, the same on every run; the window leaves them out, so the Asmik Ace logo follows the splash. The faces are made from the ROM; when they cannot be, the boot is the original. */
+            /* The Turnbuckle Dive boot (F1, Enhancements, Boot): the splash screen in place of the game's legal
+             * screen and THQ logo, unless the run is scripted or saves pictures. The game's first 220 frames are those
+             * two screens, the same on every run; the window leaves them out, so the Asmik Ace logo follows the
+             * splash. The faces are made from the ROM; when they cannot be, the boot is the original. */
             if (!no_splash && dev_inspector_boot_screen() == DEV_BOOT_SCREEN_TURNBUCKLE_DIVE &&
                 match_options.pad_script == NULL && match_options.replay_pads == NULL && screenshot == NULL &&
                 dump == NULL) {

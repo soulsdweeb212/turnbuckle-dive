@@ -23,8 +23,9 @@ void dev_inspector_splash(const uint8_t *faces);
 /* Closes the window. */
 void dev_inspector_stop(void);
 
-/* How the game boots, the F1 menu's Settings, Boot (saved in the settings file; call it after dev_inspector_start):
- * ORIGINAL, as the N64, with the game's legal screen; TURNBUCKLE_DIVE, the splash screen in place of the legal screen. */
+/* How the game boots, the F1 menu's Enhancements, Boot (saved in the settings file; call it after
+ * dev_inspector_start): ORIGINAL, as the N64, with the game's legal screen; TURNBUCKLE_DIVE, the splash screen in place
+ * of the legal screen. */
 #define DEV_BOOT_SCREEN_ORIGINAL 0
 #define DEV_BOOT_SCREEN_TURNBUCKLE_DIVE 1
 int dev_inspector_boot_screen(void);

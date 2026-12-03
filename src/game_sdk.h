@@ -51,6 +51,13 @@ void game_sdk_set_idle_randoms(int count);
  * the title match: a shorter run leaves out the first contenders. */
 void game_sdk_set_championship_matches(int matches);
 
+/* Whether the Cruiserweight title is open to every group (nonzero) or, as in the original game, to its cruiserweights
+ * (0, the default). Open, its championship's character select shows the 9 pages the other titles show in place of its
+ * own two, and its contenders are drawn from every wrestler, not only from its list of 14 cruiserweights. The game
+ * reads it (port_cruiserweight_all_groups) as the championship's select opens and when the run's contenders are
+ * drawn. */
+void game_sdk_set_cruiserweight_all_groups(int open);
+
 /* The Sound Player (src/dev/sound_player.h) taking the songs from the game. While game_sdk_hold_songs(1) is in force,
  * the game's own calls cannot start a song (MusStartSong gives it handle 0, nothing) or stop the held one (MusHandleStop
  * of game_sdk_held_song(), and MusStop's song class), so the song the player starts keeps playing while the screens go

@@ -25,10 +25,12 @@ class DebugMenuBar : public Ship::GuiMenuBar {
   public:
     DebugMenuBar(std::shared_ptr<Ship::ConsoleVariable> cvars, std::shared_ptr<Ship::Window> window,
                  std::vector<std::string> settings, std::vector<std::string> names, std::function<void()> onReset,
-                 std::function<void()> drawSettings)
+                 std::function<void()> drawSettings, std::vector<std::string> enhancements,
+                 std::function<void()> drawEnhancements)
         : Ship::GuiMenuBar(std::move(cvars), window, "gOpenMenuBar", false), mWindow(std::move(window)),
           mSettings(std::move(settings)), mNames(std::move(names)), mOnReset(std::move(onReset)),
-          mDrawSettings(std::move(drawSettings)) {
+          mDrawSettings(std::move(drawSettings)), mEnhancements(std::move(enhancements)),
+          mDrawEnhancements(std::move(drawEnhancements)) {
     }
 
   protected:
@@ -51,13 +53,15 @@ class DebugMenuBar : public Ship::GuiMenuBar {
         }
     }
 
-    // The Settings menu (the program's settings windows, such as the Input Editor, then its own items; left out when
-    // there are none), the Debug menu, then Reset and Quit at the bar's right-hand end.
+    // The Settings menu (the program's settings windows, such as the Input Editor, then its own items), the
+    // Enhancements menu (the same for what the port adds to the game), each left out when it has nothing, the Debug
+    // menu, then Reset and Quit at the bar's right-hand end.
     void DrawElement() override {
         if (!ImGui::BeginMenuBar()) {
             return;
         }
         DrawWindowMenu("Settings", mSettings, mDrawSettings);
+        DrawWindowMenu("Enhancements", mEnhancements, mDrawEnhancements);
         DrawWindowMenu("Debug", mNames, {});
         DrawActions();
         ImGui::EndMenuBar();
@@ -112,6 +116,8 @@ class DebugMenuBar : public Ship::GuiMenuBar {
     std::vector<std::string> mNames;    // the Debug menu's: the program's windows, then LibUltraShip's three
     std::function<void()> mOnReset;  // empty: no Reset item
     std::function<void()> mDrawSettings; // the Settings menu's own items, after its windows
+    std::vector<std::string> mEnhancements;  // the Enhancements menu's windows
+    std::function<void()> mDrawEnhancements; // the Enhancements menu's own items, after its windows
     bool mCursorKept = false;        // the cursor is being kept visible (the bar shows, or KeepCursorShown)
     bool mAlwaysShown = KeepCursorShown();
 };
@@ -120,15 +126,16 @@ class DebugMenuBar : public Ship::GuiMenuBar {
 
 void AddDebugMenu(const std::shared_ptr<Fast::Fast3dWindow>& window, std::vector<std::string> extraWindows,
                   std::vector<std::string> settingsWindows, std::function<void()> onReset,
-                  std::function<void()> drawSettings) {
+                  std::function<void()> drawSettings, std::vector<std::string> enhancementWindows,
+                  std::function<void()> drawEnhancements) {
     auto cvars = window->GetContext()->GetChildren().GetFirst<Ship::ConsoleVariable>();
 
     for (const char* name : { "Console", "Stats", "Gfx Debugger" }) {
         extraWindows.push_back(name);
     }
-    window->GetGui()->SetMenuBar(std::make_shared<DebugMenuBar>(cvars, window, std::move(settingsWindows),
-                                                                 std::move(extraWindows), std::move(onReset),
-                                                                 std::move(drawSettings)));
+    window->GetGui()->SetMenuBar(std::make_shared<DebugMenuBar>(
+        cvars, window, std::move(settingsWindows), std::move(extraWindows), std::move(onReset), std::move(drawSettings),
+        std::move(enhancementWindows), std::move(drawEnhancements)));
 }
 
 // The Gfx Debugger window's Debug button only asks for a frame (GfxDebugger::RequestDebugging). The program answers by

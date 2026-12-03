@@ -91,8 +91,10 @@ uint32_t guRandom(void); /* the game's own (src/main/guRandom.c) */
 
 /* ---- The port's settings ----
  * The game's code reads these through port.h. A championship run has 9 matches in the original game; the window's
- * Settings menu can make it shorter (game_sdk_set_championship_matches). */
+ * Enhancements menu can make it shorter (game_sdk_set_championship_matches), and can open the Cruiserweight title to
+ * every group (game_sdk_set_cruiserweight_all_groups). */
 static int g_championship_matches = 9;
+static int g_cruiserweight_all_groups = 0;
 
 void game_sdk_set_championship_matches(int matches) {
     g_championship_matches = matches < 1 ? 1 : matches > 9 ? 9 : matches;
@@ -100,6 +102,14 @@ void game_sdk_set_championship_matches(int matches) {
 
 int32_t port_championship_matches(void) {
     return g_championship_matches;
+}
+
+void game_sdk_set_cruiserweight_all_groups(int open) {
+    g_cruiserweight_all_groups = open != 0;
+}
+
+int32_t port_cruiserweight_all_groups(void) {
+    return g_cruiserweight_all_groups;
 }
 
 /* The players' own costume colours (game_sdk_set_costume_colour), by character id: bank (5 bits) and entry (5 bits),
