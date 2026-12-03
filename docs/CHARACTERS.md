@@ -29,11 +29,42 @@ floor, cannot grapple or block, and the computer takes it back out of the ring; 
 Some also take double damage. To wrestle with one, give it a wrestler's moves with `--moves-from`.
 
 A character with no name is in none of the game's name tables, so the menus never offer it. Group is the select-screen
-page or the table the name is in. The pages' names are those of the game's roster as fan lists give it (Giant Bomb, The
-Smackdown Hotel): nWo White (nWo Hollywood), nWo Red (the Wolfpac), Raven's Flock, WCW 1, WCW 2, WCW 3, Cruiserweights,
-EWF and DAW, which match the game's pages wrestler for wrestler. EWF and DAW are the game's made-up promotions, whose
-wrestlers stand in for Japanese wrestlers. The game builds a long and a short name from one text (Rick Steiner, R.
-Steiner); Kanyon (`0x404`) is "Mortis" and AKI man (`0x601`) is "THQ man" in variants 1 and 3.
+page or the table the name is in. Each page's name is the text of the logo the select screen shows above it, a picture
+in the ROM ("The groups" below gives its id): nWo White (nWo Hollywood), nWo Red (the Wolfpac), Raven's Flock, WCW 1,
+WCW 2, WCW 3, WCW 4 (the cruiserweights), EWF and DAW. EWF and DAW are the game's made-up promotions, whose wrestlers
+stand in for Japanese wrestlers. Fan roster lists (Giant Bomb, The Smackdown Hotel) use the same names. The game builds
+a long and a short name from one text (Rick Steiner, R. Steiner); Kanyon (`0x404`) is "Mortis" and AKI man (`0x601`) is
+"THQ man" in variants 1 and 3.
+
+## The groups
+
+The name tables, `lookupSubTables` (`D_8003A4F8`), hold an 8-byte record for each group, in the order below. The game
+knows a group by its table number: it keeps the page shown as one in `D_8007EF30 + 0x10` (N64 address `0x8007EF40`), and
+a lookup by character id gives a name's place as `table << 8 | index` (`func_8002AEE0`). A record holds, big-endian, the
+N64 address of the group's list of name records, the number of names, and the resource id of the logo picture the select
+screen draws above the page (`func_800A2B5C`); the logos' text gives the groups their names. In the ROM, a record lies
+`0x7FFFF400` below its N64 address (table `0x00` at `0x3B0F8`).
+
+| Table | Page | Group (its logo) | Record at | Record bytes: list, names, logo |
+| :-- | :-- | :-- | :-- | :-- |
+| `0x00` | 1 | nWo White | `0x8003A4F8` | `8003A1EC 0009 00BE` |
+| `0x01` | 2 | nWo Red | `0x8003A500` | `8003A210 0005 00BF` |
+| `0x02` | 3 | Raven's Flock | `0x8003A508` | `8003A224 0006 00C0` |
+| `0x03` | 4 | WCW 1 | `0x8003A510` | `8003A23C 0008 00BB` |
+| `0x04` | 5 | WCW 2 | `0x8003A518` | `8003A25C 0008 00BC` |
+| `0x05` | 6 | WCW 3 | `0x8003A520` | `8003A27C 0006 00BD` |
+| `0x06` | 7 | WCW 4 | `0x8003A528` | `8003A294 0009 00C5` |
+| `0x07` | 8 | EWF | `0x8003A530` | `8003A2B8 0006 00C1` |
+| `0x08` | 9 | DAW | `0x8003A538` | `8003A2D0 0006 00C2` |
+| `0x09` |  | managers | `0x8003A540` | `8003A320 0008 00C4` |
+| `0x0A` |  | valets | `0x8003A548` | `8003A340 0005 00C4` |
+| `0x0B` |  | Cruiserweight 1 | `0x8003A550` | `8003A2E8 0007 00C3` |
+| `0x0C` |  | Cruiserweight 2 | `0x8003A558` | `8003A304 0007 00C4` |
+
+The select screen steps through tables `0x00` to `0x08`. The character select of the Cruiserweight championship shows
+tables `0x0B` and `0x0C` instead (`func_800B0DD4`, for a title with flag `0x2000`), seven wrestlers each; besides the
+WCW 4 wrestlers they hold Benoit (WCW 1), Disco Inferno (WCW 2), La Parka (WCW 3), Kidman and Lodi (Raven's Flock). The
+managers' and valets' tables carry the Cruiserweight 2 logo (`0x0C4`).
 
 ## The Profile column
 
@@ -91,7 +122,7 @@ The Profile column gives the number of the first piece, the profile; the other t
 | `0x10C` |  |  |  | `0x1F7` | no name; Sting's profile, moves and animations |
 | `0x10D` | Yugi Nagata | Nagata | WCW 3 | `0x1BB` |  |
 | `0x10E` | Jim Neidhart | Neidhart | WCW 2 | `0x1C1` |  |
-| `0x10F` | Alex Wright | Wright | Cruiserweights | `0x12B` |  |
+| `0x10F` | Alex Wright | Wright | WCW 4 | `0x12B` |  |
 | `0x201` | Hollywood Hogan | Hollywood | nWo White | `0x17F` |  |
 | `0x202` | Macho Man Randy Savage | Macho | nWo Red | `0x1EB` |  |
 | `0x203` | Kevin Nash | Nash | nWo Red | `0x1BE` |  |
@@ -101,19 +132,19 @@ The Profile column gives the number of the first piece, the profile; the other t
 | `0x207` | Curt Hennig | Hennig | nWo White | `0x17C` |  |
 | `0x208` | Konnan | K-Dawg | nWo Red | `0x1A0` |  |
 | `0x209` | Scott Norton | Norton | nWo White | `0x1C4` |  |
-| `0x20A` |  |  |  | `0x1C7` | no name; Sting's head and face (its costume pictures are copies of Sting's first costume), its face paint white and black by its own colours (Sting's alternate face paint, as the intro's Sting wears; his first look's is red), on a large body in a black singlet and boots like Giant's; its own profile, moves and animations, close to Sting's |
+| `0x20A` |  |  |  | `0x1C7` | no name; Sting's head in white face paint, on a large body in a black singlet and boots like Giant's: its one costume's pictures are copies of Sting's white-face costume, the one his second costume choice wears (his first wears red face paint; the intro's Sting wears white); its own profile, moves and animations, close to Sting's |
 | `0x20B` |  |  |  | `0x1F7` | no name; Sting's profile, moves and animations |
 | `0x20C` | Brian Adams | Adams | nWo White | `0x146` |  |
 | `0x20D` | Eric Bischoff | Bischoff | nWo White | `0x13A` | takes double damage (profile bit 0x2) |
-| `0x301` | Ultimo Dragon | Ultimo | Cruiserweights | `0x158` |  |
-| `0x302` | Eddy Guerrero | Eddy | Cruiserweights | `0x15B` |  |
-| `0x303` | Chris Jericho | Jericho | Cruiserweights | `0x185` |  |
-| `0x304` | Rey Mysterio Jr. | Rey | Cruiserweights | `0x1B8` |  |
-| `0x305` | Juventud Guerrera | Juvi | Cruiserweights | `0x18E` |  |
-| `0x306` | Dean Malenko | Malenko | Cruiserweights | `0x1AC` |  |
-| `0x307` | Chavo Guerrero Jr. | Chavo | Cruiserweights | `0x14C` |  |
+| `0x301` | Ultimo Dragon | Ultimo | WCW 4 | `0x158` |  |
+| `0x302` | Eddy Guerrero | Eddy | WCW 4 | `0x15B` |  |
+| `0x303` | Chris Jericho | Jericho | WCW 4 | `0x185` |  |
+| `0x304` | Rey Mysterio Jr. | Rey | WCW 4 | `0x1B8` |  |
+| `0x305` | Juventud Guerrera | Juvi | WCW 4 | `0x18E` |  |
+| `0x306` | Dean Malenko | Malenko | WCW 4 | `0x1AC` |  |
+| `0x307` | Chavo Guerrero Jr. | Chavo | WCW 4 | `0x14C` |  |
 | `0x308` | La Parka | La Parka | WCW 3 | `0x1A3` |  |
-| `0x309` | Psychosis | Psychosis | Cruiserweights | `0x1D3` |  |
+| `0x309` | Psychosis | Psychosis | WCW 4 | `0x1D3` |  |
 | `0x30A` |  |  |  | `0x1F7` | no name; Sting's profile, moves and animations |
 | `0x401` | Glacier | Glacier | WCW 2 | `0x16A` |  |
 | `0x402` |  |  |  | `0x1F7` | no name; Sting's profile, moves and animations |
