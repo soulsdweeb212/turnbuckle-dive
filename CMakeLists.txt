@@ -11,6 +11,11 @@ if(TD_ORDER_CHECK)
     # The port's byte-order conversions tell the check what they convert (src/dev/order_check.h).
     add_compile_definitions(TD_ORDER_CHECK)
 endif()
+option(TD_GAME_TRACE "Build the game files with the game trace (src/dev/game_trace.c; GCC or Clang on Linux)" OFF)
+if(TD_GAME_TRACE)
+    # The developer boot writes the trace before it ends the program (src/dev/dev_boot.c).
+    add_compile_definitions(TD_GAME_TRACE)
+endif()
 option(TD_BUILD_HELLO
     "Build the programs that open a LibUltraShip window: hello and, with game code, the viewer (needs lib/libultraship)"
     ON)
@@ -147,6 +152,11 @@ function(td_game_code target)
         # provides in place of the sanitizer's own library (that file says what it checks).
         target_compile_options(${target} PRIVATE -fsanitize=thread)
     endif()
+    if(TD_GAME_TRACE)
+        # GCC and Clang put a call at the start of every function, which src/dev/game_trace.c provides: it notes which
+        # of the game's functions run in which frames (docs/TESTING.md, "The game trace").
+        target_compile_options(${target} PRIVATE -finstrument-functions)
+    endif()
 endfunction()
 
 # The warnings that game-settings files of our own (src/dev/dev_records.c, the viewer's viewer_game.c) are held to, as
@@ -225,6 +235,12 @@ if(TD_ORDER_CHECK)
     td_strict(td_order_check)
     target_link_libraries(td_core INTERFACE "$<LINK_LIBRARY:WHOLE_ARCHIVE,td_order_check>")
     target_link_options(td_core INTERFACE -Wl,--wrap=memcpy -Wl,--wrap=memmove -Wl,--wrap=memset)
+endif()
+if(TD_GAME_TRACE)
+    # The game trace's calls, in every program (all of them link td_core); the game's files call them.
+    add_library(td_game_trace STATIC src/dev/game_trace.c)
+    td_strict(td_game_trace)
+    target_link_libraries(td_core INTERFACE "$<LINK_LIBRARY:WHOLE_ARCHIVE,td_game_trace>")
 endif()
 # Visual Studio's compiler (cl, not clang-cl): src/slots.c relies on volatile loads and stores being ordered as its
 # /volatile:ms option says, which is the default only on x86 and x64 (the file explains why).
@@ -618,6 +634,16 @@ if(BUILD_TESTING)
                     COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tools/order_check.py --run
                             $<TARGET_FILE:turnbuckle-dive> --dev-match --headless --no-watchdog)
                 set_tests_properties(byte_order_match PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
+            endif()
+            if(TD_GAME_TRACE)
+                # The game trace sees the boot build the four player slots' looks (Sting's) at frame 0 and the intro
+                # build the look of its first character, Jackreen (0x903), at frame 1545 (docs/TESTING.md, "The game
+                # trace"): the first and last runs of buildPlayerBodyParts in 1600 frames.
+                add_test(NAME game_trace_intro
+                    COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tools/game_trace.py --find buildPlayerBodyParts
+                            --run $<TARGET_FILE:turnbuckle-dive> --dev-boot 1600 --headless)
+                set_tests_properties(game_trace_intro PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600
+                    PASS_REGULAR_EXPRESSION "buildPlayerBodyParts: first ran at frame 0, last at frame 1545")
             endif()
 
             # The debug kit, checked without a person (docs/GAME_CODE.md, "Debugging the match"). With gdb and a Debug

@@ -83,6 +83,7 @@ different after any change; a digest is such a fingerprint taken over many piece
 | `gdb_prints_wrestlers` | gdb, with `tools/gdb/wrestler.py`, prints a wrestler record as one readable line, and a state by its name. Same conditions. |
 | `sanitizer_catches_overflow` | Only in the asan preset: a program reads one byte past the wrestler records, and passes when AddressSanitizer reports it with the program's file and line. |
 | `byte_order_match` | Only in the order preset: plays the developer match under the byte-order check (below, "The byte-order check") and passes when no read of the game's code gives another value than the N64's. It takes about a minute. |
+| `game_trace_intro` | Only in the trace preset: boots the game for 1600 frames under the game trace (below, "The game trace") and passes when the trace saw `buildPlayerBodyParts`, which builds a character's look, run first at frame 0 (the boot gives the four player slots Sting's) and last at frame 1545 (Jackreen, the intro's first character). |
 | `viewer_reference` | `tools/viewer_ref.py` works out from your ROM, without the game's code, what the asset viewer must build and draw, and writes it to `build/debug/viewer_ref.json`: the reference. |
 | `viewer_check` | The asset viewer builds its three subjects (a wrestler's head from its three parts, an effect sprite and a 2D picture) with the game's code and compares them with the reference: first the vertices and triangles of each of the head's parts, and the camera placed over them, then every pixel of each picture. Between the head's two sides Fast3D draws at another resolution, as when someone stretches the window. Last, the picture's palette is changed in memory, and the picture must be drawn in the new colours. Its window opens, draws and closes by itself. |
 | `archive_check` | The port writes the game's archive from your ROM, opens it again, and the game's own loader loads all 7657 resources twice, once from the ROM and once from the archive: the two runs must give the same descriptors and the same bytes. The ROM image built from the archive must also equal the ROM wherever it holds ROM bytes ([GAME_CODE.md](GAME_CODE.md), "The game's archive"). The test deletes the archive at its end. |
@@ -90,7 +91,7 @@ different after any change; a digest is such a fingerprint taken over many piece
 | `archive_check_guard` | A read inside a packed resource of the archive's ROM image. This test passes when the program stops and says that the archive keeps that data as files. |
 | `first_launch` | The player's launch, run three times with an empty folder of its own, each time booting the game for 300 frames without a window: the first launch must find the ROM, write the game's archive into the folder and boot from it; the second must boot from the archive without writing; after the archive is cut in half, the next launch must write it again. The test deletes the folder at its end. It runs on Linux only, where the folder can be given to the program in `SHIP_HOME` ([GAME_CODE.md](GAME_CODE.md), "The game's archive"). |
 
-Near the end, CTest prints how many passed, `100% tests passed, 0 tests failed out of 45` (46 in the asan and order presets), and
+Near the end, CTest prints how many passed, `100% tests passed, 0 tests failed out of 45` (46 in the asan, order and trace presets), and
 then the time the tests took. The tests from `rom_loader` on, but for the two gdb tests and the two call checks, need your ROM. When they find none, CTest marks them `***Skipped` instead of `Passed`, still
 counts them in that line, and names them at the very end, under `The following tests did not run:`.
 
@@ -221,6 +222,66 @@ match runs.
 
 A finding is fixed in the game file, in a `#ifdef TARGET_PC` version of the line that reads the value the N64 reads
 (the decompilation's docs/port.md, "Byte order on PC").
+
+## The game trace
+
+The game trace shows which of the game's functions run at each moment of a run: in the intro, in a menu, in a match. It
+is for reading the decompilation in the order the game uses it: to find the code behind something on the screen, or the
+code that only one part of the game runs. It is a build of its own, the `trace` preset (Linux, GCC or Clang), run from
+this repository's folder:
+
+```
+cmake --preset trace
+cmake --build --preset trace
+TD_GAME_TRACE_OUT=build/trace/intro.txt build/trace/turnbuckle-dive --dev-boot 6200 --headless
+python3 tools/game_trace.py --out build/trace/intro.md build/trace/intro.txt
+```
+
+The third command boots the game for 6200 frames without a window, which plays the intro once, and writes the trace to
+`build/trace/intro.txt`; without `TD_GAME_TRACE_OUT` it goes to `game_trace.txt` in the folder the program runs in. Any
+run of the program is traced the same way: `--dev-match`, a developer boot with a pad script that goes through the
+menus (`--pad-script`), or the game played in its window, whose trace is written when the window is closed (a reset
+from the F1 menu starts the program again, and the trace with it). The fourth command writes the report,
+`build/trace/intro.md`, a Markdown page.
+
+The report lists the game's functions that ran, by the moment each ran for the first time. A moment is a frame and the
+time from the start (30 frames a second), and it groups the functions that first ran within a second of each other.
+Each function has one line: its name, its file in the decompilation, what that file says it does, the stretches of
+frames in which it ran, and how many times it ran. What the file says is the comment above the function, or for a
+Nintendo SDK function its "SDK:" line, or for the function a file is named after the comment at the top of the file;
+failing those, the file's note for the PC, marked so. Notes on how the code matches the ROM's bytes, and comments that
+explain a type, a variable or a macro, are passed over. A function whose file explains nothing yet says so, and so does
+one whose code is still the machine's draft (m2c's), and the top of the report says how many of the functions listed
+have no explanation yet: the places where reading the code would teach the most. The report also says when the program
+loaded the menus' code and the match's code into the overlay area. The port's own functions that run with the game's
+are counted but left out: those of its files that are built like the game's (such as `src/extra_characters.c`) and
+the decompilation's helpers in `port.h` (such as `port_be16`).
+
+`tools/game_trace.py` takes these options before the trace's file:
+
+- `--frames A-B`: only the functions that ran between frames A and B. With `--only-there`, only those that ran then
+  and at no other time of the run: `--frames 1500-5900 --only-there` on the trace above lists the functions that only
+  the intro runs.
+- `--code`: each function's C code, from the decompilation, under its line.
+- `--find NAME`: one line about one function instead of the report: its first and last frame, in how many frames it
+  ran and how many times.
+- `--out FILE`: the report into FILE; without it the report goes to the terminal.
+- `--run PROGRAM ARGUMENTS...`: runs the program with its arguments first, the trace going to a temporary file; it
+  takes the place of the trace's file.
+
+The program the tool reads the names from is `build/trace/turnbuckle-dive` unless a second file follows the trace's: a
+trace holds addresses inside the program that wrote it, so it is read with that program and no other, before the next
+build changes it.
+
+How it works: the compiler option `-finstrument-functions`, given to the game's files only, puts a call at the start of
+every function of those files, which `src/dev/game_trace.c` provides. For each function the call counts the runs and
+the frames it ran in, and keeps the stretches of frames in which it ran: a function that has not run for more than a
+second starts a new stretch when it runs again. A frame is one of the game's frame hand-offs. At the end of the
+program the trace writes each function's address, counted from where the program is loaded; the tool asks
+`addr2line` (GNU binutils) for the name, file and line at each address and reads the explanation from the file. The
+trace sees only the code a run reaches, and only on the thread that runs the game's code, which on PC is all of it (the
+game's render and audio threads are never started; the game's thread does their part). Calls from any other thread
+are counted, and the report says so when there were any.
 
 ## The call check
 

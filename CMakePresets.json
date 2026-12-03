@@ -66,6 +66,16 @@
             }
         },
         {
+            "name": "trace",
+            "displayName": "Debug + game trace",
+            "description": "Notes which of the game's functions run in which frames (docs/TESTING.md, \"The game trace\")",
+            "inherits": "linux-base",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug",
+                "TD_GAME_TRACE": "ON"
+            }
+        },
+        {
             "name": "windows-base",
             "hidden": true,
             "description": "Visual Studio's compiler (cl) for 64-bit Windows; run from the x64 Native Tools Command Prompt for VS 2022 or from Visual Studio",
@@ -145,6 +155,10 @@
             "configurePreset": "order"
         },
         {
+            "name": "trace",
+            "configurePreset": "trace"
+        },
+        {
             "name": "windows-debug",
             "configurePreset": "windows-debug"
         },
@@ -182,6 +196,13 @@
         {
             "name": "order",
             "configurePreset": "order",
+            "output": {
+                "outputOnFailure": true
+            }
+        },
+        {
+            "name": "trace",
+            "configurePreset": "trace",
             "output": {
                 "outputOnFailure": true
             }

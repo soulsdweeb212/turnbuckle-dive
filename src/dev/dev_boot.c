@@ -30,6 +30,9 @@
 #include "game.h"
 #include "game_sdk.h"
 #include "game_vars.h"
+#ifdef TD_GAME_TRACE
+#include "game_trace.h"
+#endif
 
 /* The game's boot loop (the decompilation's src/main/func_80013108.c). */
 void func_80013108(void);
@@ -90,6 +93,9 @@ static void on_present(int kind) {
         if (g_at_end != NULL) {
             g_at_end();
         }
+#ifdef TD_GAME_TRACE
+        game_trace_write(); /* the trace preset: the trace's file, which an exit handler would write */
+#endif
         fflush(stdout);
         _Exit(0);
     }
