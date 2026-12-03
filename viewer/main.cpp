@@ -68,15 +68,15 @@ struct PartIds {
 // The subjects shown when no ids are given. The head's parts are those the game builds a head from: the head record at
 // 0x800319C0 (docs/VIEWER.md, "Where a model's texture comes from"), which the second and fourth costumes of the
 // wrestler with id 1 wear, names a mesh for each of body parts 4 (the lower head), 5 (the face) and 20 (the hair),
-// which func_8000BDD0 loads, and a texture and a palette for each, which func_8000C1B8 loads.
+// which buildPlayerBodyParts loads, and a texture and a palette for each, which func_8000C1B8 loads.
 constexpr PartIds kHeadParts[] = { { 0xA66, 0xA67, 0xA65 }, { 0xA69, 0xA6A, 0xA68 }, { 0xA63, 0xA64, 0xA62 } };
 constexpr uint32_t kSpriteTexture = 0x3EC;
 constexpr uint32_t kSpritePalette = 0x3DF;
 constexpr uint32_t kPicture = 0x3;
 
 // The most parts a head may have, as in tools/viewer_ref.py (MAX_PARTS): the game keeps 23 display records for each
-// wrestler (func_8000BDD0 fills those of body parts 1 to 20, and func_8000CD84 goes through all 23 when it lets a
-// wrestler go).
+// wrestler (buildPlayerBodyParts fills those of body parts 1 to 20, and func_8000CD84 goes through all 23 when it lets
+// a wrestler go).
 constexpr size_t kMaxHeadParts = 23;
 
 // How far the head turns each frame when no --angle is given, in degrees: a turn every 12 seconds at 60 frames a

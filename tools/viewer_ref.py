@@ -53,7 +53,8 @@ ANGLE = -60.0
 SPRITE = (0x3EC, 0x3DF)
 PICTURE = 0x3
 # The most parts a head may have, as in the viewer (kMaxHeadParts): the game keeps 23 display records for each wrestler
-# (func_8000BDD0 fills those of body parts 1 to 20, and func_8000CD84 goes through all 23 when it lets a wrestler go).
+# (buildPlayerBodyParts fills those of body parts 1 to 20, and func_8000CD84 goes through all 23 when it lets a
+# wrestler go).
 MAX_PARTS = 23
 
 # The viewer's camera (viewer/main.cpp, FitCamera): the ball around the model is 2 * FIT picture pixels high.

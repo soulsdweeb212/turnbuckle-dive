@@ -106,8 +106,8 @@ When the window's size changed, LibUltraShip went on drawing the model without i
 
 The viewer draws the mesh, the texture and the palette it is given: nothing in a mesh says which texture belongs to it.
 In the game, tables say. For the objects of a scene, `func_80007020` is given a list of meshes and a list of palettes,
-and takes each mesh's texture from the resource after its palette. For a wrestler, `func_8000BDD0` loads the mesh of
-each body part into a display record of its own (through `func_80004BA8`, which calls `func_8000498C`), and
+and takes each mesh's texture from the resource after its palette. For a wrestler, `buildPlayerBodyParts` loads the
+mesh of each body part into a display record of its own (through `func_80004BA8`, which calls `func_8000498C`), and
 `func_8000C1B8` loads each part's texture and palette (through `func_80004F80`, which calls `func_80004E08`, the
 function the viewer calls too).
 
