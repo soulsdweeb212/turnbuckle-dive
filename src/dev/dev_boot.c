@@ -26,6 +26,7 @@
 #include "dev_boot.h"
 #include "dev_pads.h"
 #include "dev_records.h"
+#include "extra_characters.h"
 #include "game.h"
 #include "game_sdk.h"
 #include "game_vars.h"
@@ -143,6 +144,9 @@ int dev_boot_run(const Rom *rom, uint32_t frames, void (*on_frame)(void *user), 
     game_sdk_set(&hooks, 0x1); /* controller 1 plugged in */
     game_vars_use_functions(game_var_functions, game_var_function_count);
     game_vars_load(0);
+    /* The extra characters in their places (F1, Enhancements, Extra Characters), before the game's first frame: the
+     * window has read the setting (with no window, the setting is off and every page the original's). */
+    extra_characters_apply();
     if (!g_play) {
         printf("dev-boot: boot, %u frames\n", (unsigned)frames);
         fflush(stdout);

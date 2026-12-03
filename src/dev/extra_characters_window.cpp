@@ -1,0 +1,570 @@
+// The Extra Characters window (src/dev/extra_characters_window.h).
+//
+// What it keeps where:
+// - The settings file (turnbuckle-dive.cfg.json): gExtraCharacters.Enabled, 1 when the places are in use, and
+//   gExtraCharacters.Place1 to Place10, the character id in each place, 0 for none: places 1 to 4 are on nWo Red, 5 to
+//   7 on EWF, 8 to 10 on DAW.
+// - td-alt-wrestler.json, beside it: what the user changed of each character (its name, height and weight, the
+//   wrestler it borrows its moves from, the character whose head it wears) and the costumes the game's Costume Change
+//   menu gave it, which the save has no room for (port.h, port_extra_costumes_changed): for each costume its long and
+//   short names and its look, the four values the save keeps of a costume, as hexadecimal digits. A name's byte past ~
+//   (a symbol of the menu's keyboard) is written \xHH, as is a backslash. An entry left out, or a text left empty,
+//   means the character's default. Deleting the file gives every character its defaults back. The file holds only the
+//   user's own text and choices.
+// A change takes effect between two of the game's frames while the menus run (ExtraCharactersGameFrame); during a
+// match it waits until the match ends, because a match looks the name entries up as it goes.
+#include "extra_characters_window.h"
+
+#include <cctype>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <fstream>
+#include <map>
+#include <string>
+#include <utility>
+
+#include <imgui.h>
+#include <nlohmann/json.hpp>
+
+#include "ship/core/Context.h"
+#include "ship/config/ConsoleVariable.h"
+#include "ship/window/Window.h"
+#include "ship/window/gui/Gui.h"
+#include "ship/window/gui/GuiWindow.h"
+
+extern "C" {
+#include "extra_characters.h"
+#include "game_vars.h"
+}
+
+namespace td {
+
+namespace {
+
+constexpr const char* kEnabled = "gExtraCharacters.Enabled";
+constexpr const char* kFile = "td-alt-wrestler.json";
+
+std::string PlaceCvar(int place) {
+    return "gExtraCharacters.Place" + std::to_string(place + 1);
+}
+
+std::string Hex(unsigned id) {
+    char text[8];
+
+    std::snprintf(text, sizeof(text), "0x%03X", id);
+    return text;
+}
+
+// The name of a select page, as its logo reads (docs/CHARACTERS.md, "The groups").
+const char* PageName(int page) {
+    switch (page) {
+    case 2:
+        return "nWo Red";
+    case 8:
+        return "EWF";
+    case 9:
+        return "DAW";
+    default:
+        return "?";
+    }
+}
+
+const char* KindName(int kind) {
+    switch (kind) {
+    case EXTRA_KIND_MANAGER:
+        return "manager";
+    case EXTRA_KIND_VALET:
+        return "valet";
+    default:
+        return "no name in the game";
+    }
+}
+
+// A character's long name as the menus show it: the window's name, else the default one, else its id.
+std::string LongName(uint16_t id) {
+    ExtraCharacter c;
+    char name[EXTRA_TEXT];
+
+    extra_character_get(id, &c);
+    if (c.name[0] == '\0' || extra_name_check(c.name) != nullptr) {
+        extra_character_defaults(id, &c);
+    }
+    extra_long_name(c.name, name, sizeof(name));
+    return name[0] != '\0' ? std::string(name) : Hex(id);
+}
+
+// The settings, read from the settings file.
+void ReadSettings(const std::shared_ptr<Ship::ConsoleVariable>& cvars, int* enabled, uint16_t places[EXTRA_PLACES]) {
+    *enabled = cvars->GetInteger(kEnabled, 0) != 0;
+    for (int p = 0; p < EXTRA_PLACES; p++) {
+        int id = cvars->GetInteger(PlaceCvar(p).c_str(), 0);
+
+        places[p] = extra_candidate_kind(static_cast<uint16_t>(id)) >= 0 ? static_cast<uint16_t>(id) : 0;
+    }
+}
+
+// A costume's name as td-alt-wrestler.json writes it: a byte from space to ~ as itself, any other byte and the
+// backslash as \xHH.
+std::string EscapeName(const char* name) {
+    std::string text;
+
+    for (const char* p = name; *p != '\0'; p++) {
+        unsigned char ch = static_cast<unsigned char>(*p);
+
+        if (ch >= 0x20 && ch <= 0x7E && ch != '\\') {
+            text += static_cast<char>(ch);
+        } else {
+            char code[5];
+
+            std::snprintf(code, sizeof(code), "\\x%02X", ch);
+            text += code;
+        }
+    }
+    return text;
+}
+
+// And back, into a name of `size` bytes with its end; false when the text is longer.
+bool UnescapeName(const std::string& text, char* out, size_t size) {
+    size_t n = 0;
+
+    for (size_t i = 0; i < text.size(); i++) {
+        char ch = text[i];
+
+        if (ch == '\\' && i + 3 < text.size() && text[i + 1] == 'x' &&
+            std::isxdigit(static_cast<unsigned char>(text[i + 2])) &&
+            std::isxdigit(static_cast<unsigned char>(text[i + 3]))) {
+            ch = static_cast<char>(std::strtoul(text.substr(i + 2, 2).c_str(), nullptr, 16));
+            i += 3;
+        }
+        if (n + 1 >= size) {
+            return false;
+        }
+        out[n++] = ch;
+    }
+    out[n] = '\0';
+    return true;
+}
+
+// A name the game's font has, for the window: a symbol past ~ shows as ?.
+std::string ShowName(const char* name) {
+    std::string text;
+
+    for (const char* p = name; *p != '\0'; p++) {
+        unsigned char ch = static_cast<unsigned char>(*p);
+
+        text += ch >= 0x20 && ch <= 0x7E ? static_cast<char>(ch) : '?';
+    }
+    return text;
+}
+
+// td-alt-wrestler.json into the characters' data.
+void LoadFile() {
+    std::string path = Ship::Context::GetPathRelativeToAppDirectory(kFile);
+    std::ifstream in(path);
+
+    if (!in) {
+        return;
+    }
+    nlohmann::json file = nlohmann::json::parse(in, nullptr, false);
+
+    if (file.is_discarded() || !file.is_object() || !file.contains("characters") || !file["characters"].is_object()) {
+        std::printf("extra characters: %s is not one the port wrote; every character keeps its defaults\n",
+                    path.c_str());
+        return;
+    }
+    for (auto& [key, value] : file["characters"].items()) {
+        unsigned long id = std::strtoul(key.c_str(), nullptr, 16);
+        ExtraCharacter c;
+
+        if (id > 0xFFF || extra_candidate_kind(static_cast<uint16_t>(id)) < 0 || !value.is_object()) {
+            continue;
+        }
+        std::memset(&c, 0, sizeof(c));
+        extra_character_get(static_cast<uint16_t>(id), &c);
+        // Empty means the default, which the game's tables give once they are loaded.
+        c.name[0] = c.height[0] = c.weight[0] = '\0';
+        auto text = [&value](const char* field, char* out) {
+            if (value.contains(field) && value[field].is_string()) {
+                std::snprintf(out, EXTRA_TEXT, "%s", value[field].get<std::string>().c_str());
+            }
+        };
+        text("name", c.name);
+        text("height", c.height);
+        text("weight", c.weight);
+        if (value.contains("movesFrom") && value["movesFrom"].is_string()) {
+            const std::string from = value["movesFrom"].get<std::string>();
+            c.moves_from = static_cast<uint16_t>(std::strtoul(from.c_str(), nullptr, 16));
+        }
+        if (value.contains("headFrom") && value["headFrom"].is_string()) {
+            const std::string from = value["headFrom"].get<std::string>();
+            c.head_from = static_cast<uint16_t>(std::strtoul(from.c_str(), nullptr, 16));
+        }
+        if (value.contains("costumes") && value["costumes"].is_array() && value["costumes"].size() == 4) {
+            bool ok = true;
+
+            for (int v = 0; v < 4 && ok; v++) {
+                const auto& costume = value["costumes"][v];
+                ExtraCostume* k = &c.costumes[v];
+
+                ok = costume.is_object() && costume.contains("name") && costume["name"].is_string() &&
+                     costume.contains("short") && costume["short"].is_string() && costume.contains("look") &&
+                     costume["look"].is_string() && costume["look"].get<std::string>().size() == 8 &&
+                     UnescapeName(costume["name"].get<std::string>(), k->name, sizeof(k->name)) &&
+                     UnescapeName(costume["short"].get<std::string>(), k->short_name, sizeof(k->short_name));
+                for (int b = 0; b < 4 && ok; b++) {
+                    std::string digits = costume["look"].get<std::string>().substr(b * 2, 2);
+                    char* end = nullptr;
+
+                    k->look[b] = static_cast<uint8_t>(std::strtoul(digits.c_str(), &end, 16));
+                    ok = end == digits.c_str() + 2;
+                }
+            }
+            if (!ok) {
+                std::printf("extra characters: the costumes of %s in %s are not as the port writes them; it keeps "
+                            "the game's\n", key.c_str(), path.c_str());
+            }
+            c.has_costumes = ok ? 1 : 0;
+        }
+        extra_character_set(static_cast<uint16_t>(id), &c);
+    }
+}
+
+// The characters' data into td-alt-wrestler.json: those the user changed, or whose costumes the game changed. Written
+// whole to a file beside it first, which then takes its place, so a program that stops halfway leaves the old one.
+void SaveFile() {
+    nlohmann::json characters = nlohmann::json::object();
+
+    for (int i = 0; i < EXTRA_CANDIDATES; i++) {
+        uint16_t id = extra_candidate(i);
+        ExtraCharacter c;
+
+        if (!extra_character_get(id, &c)) {
+            continue;
+        }
+        nlohmann::json entry = nlohmann::json::object();
+
+        if (c.name[0] != '\0') {
+            entry["name"] = c.name;
+        }
+        if (c.height[0] != '\0') {
+            entry["height"] = c.height;
+        }
+        if (c.weight[0] != '\0') {
+            entry["weight"] = c.weight;
+        }
+        entry["movesFrom"] = Hex(c.moves_from);
+        entry["headFrom"] = Hex(c.head_from);
+        if (c.has_costumes) {
+            nlohmann::json costumes = nlohmann::json::array();
+
+            for (int v = 0; v < 4; v++) {
+                const ExtraCostume& k = c.costumes[v];
+                char look[9];
+
+                std::snprintf(look, sizeof(look), "%02X%02X%02X%02X", k.look[0], k.look[1], k.look[2], k.look[3]);
+                costumes.push_back({ { "name", EscapeName(k.name) }, { "short", EscapeName(k.short_name) },
+                                     { "look", look } });
+            }
+            entry["costumes"] = costumes;
+        }
+        characters[Hex(id)] = entry;
+    }
+    std::string path = Ship::Context::GetPathRelativeToAppDirectory(kFile);
+    std::string temporary = path + ".new";
+    {
+        std::ofstream out(temporary, std::ios::trunc);
+
+        if (!out) {
+            std::printf("extra characters: cannot write %s\n", temporary.c_str());
+            return;
+        }
+        nlohmann::json file = { { "characters", characters } };
+        out << file.dump(2) << "\n";
+    }
+    std::remove(path.c_str());
+    if (std::rename(temporary.c_str(), path.c_str()) != 0) {
+        std::printf("extra characters: cannot write %s\n", path.c_str());
+    }
+}
+
+// Only the characters the game's font has, space to ~.
+int AsciiOnly(ImGuiInputTextCallbackData* data) {
+    return data->EventChar >= 0x20 && data->EventChar <= 0x7E ? 0 : 1;
+}
+
+class ExtraCharactersWindow : public Ship::GuiWindow {
+  public:
+    ExtraCharactersWindow(const std::shared_ptr<Ship::ConsoleVariable>& cvars,
+                          const std::shared_ptr<Ship::Window>& window)
+        : Ship::GuiWindow(cvars, window, "gExtraCharactersShown", false, kExtraCharactersWindow, ImVec2(520, 560),
+                          ImGuiWindowFlags_None),
+          mCvars(cvars) {
+    }
+
+  protected:
+    void UpdateElement() override {
+    }
+
+    void DrawElement() override {
+        int enabled;
+        uint16_t places[EXTRA_PLACES];
+
+        ReadSettings(mCvars, &enabled, places);
+        ImGui::TextWrapped("Puts characters the game never offers under the wrestlers of three select pages: up to "
+                           "4 on nWo Red, 3 on EWF and 3 on DAW. A manager or valet wrestles with the moves of the "
+                           "wrestler it borrows them from; where it comes to ringside with the wrestler it manages, it "
+                           "stays a manager. Any of them can wear another character's head.");
+        bool on = enabled != 0;
+
+        if (ImGui::Checkbox("Use the extra places", &on)) {
+            mCvars->SetInteger(kEnabled, on ? 1 : 0);
+            mCvars->Save();
+            Push();
+        }
+        if (extra_characters_pending()) {
+            ImGui::SameLine();
+            ImGui::TextDisabled(game_vars_overlay() == 2 ? "(after this match)" : "(next frame)");
+        }
+        int lastPage = 0;
+
+        for (int p = 0; p < EXTRA_PLACES; p++) {
+            int page = extra_place_page(p);
+
+            if (page != lastPage) {
+                ImGui::SeparatorText((std::string(PageName(page)) + " (page " + std::to_string(page) + ")").c_str());
+                lastPage = page;
+            }
+            DrawPlace(p, places);
+        }
+        ImGui::SeparatorText("The characters in the places");
+        bool any = false;
+
+        for (int p = 0; p < EXTRA_PLACES; p++) {
+            bool earlier = false;
+
+            for (int q = 0; q < p; q++) {
+                earlier |= places[q] == places[p];
+            }
+            if (places[p] != 0 && !earlier) {
+                DrawCharacter(places[p], p);
+                any = true;
+            }
+        }
+        if (!any) {
+            ImGui::TextDisabled("No place has a character yet.");
+        }
+    }
+
+  private:
+    // The settings to the game, which takes them at its next frame in the menus.
+    void Push() {
+        int enabled;
+        uint16_t places[EXTRA_PLACES];
+
+        ReadSettings(mCvars, &enabled, places);
+        extra_characters_set(enabled, places);
+    }
+
+    void DrawPlace(int place, const uint16_t places[EXTRA_PLACES]) {
+        uint16_t current = places[place];
+        std::string label = "Place " + std::to_string(extra_place_row(place) + 1);
+        std::string preview = current != 0 ? LongName(current) + " (" + Hex(current) + ")" : "(none)";
+
+        ImGui::PushID(place);
+        ImGui::SetNextItemWidth(ImGui::GetFontSize() * 18);
+        if (ImGui::BeginCombo(label.c_str(), preview.c_str())) {
+            if (ImGui::Selectable("(none)", current == 0)) {
+                SetPlace(place, 0);
+            }
+            for (int i = 0; i < EXTRA_CANDIDATES; i++) {
+                uint16_t id = extra_candidate(i);
+                bool elsewhere = false;
+
+                for (int q = 0; q < EXTRA_PLACES; q++) {
+                    elsewhere |= q != place && places[q] == id;
+                }
+                std::string item = LongName(id) + " (" + Hex(id) + ", " + KindName(extra_candidate_kind(id)) + ")";
+
+                if (ImGui::Selectable(item.c_str(), current == id,
+                                      elsewhere ? ImGuiSelectableFlags_Disabled : ImGuiSelectableFlags_None)) {
+                    SetPlace(place, id);
+                }
+            }
+            ImGui::EndCombo();
+        }
+        ImGui::PopID();
+    }
+
+    void SetPlace(int place, uint16_t id) {
+        mCvars->SetInteger(PlaceCvar(place).c_str(), id);
+        mCvars->Save();
+        Push();
+    }
+
+    // One character's own data: name, height, weight, the wrestler whose moves it borrows and the character whose head
+    // it wears.
+    void DrawCharacter(uint16_t id, int place) {
+        ExtraCharacter c;
+        ExtraCharacter fallback;
+        bool own = extra_character_get(id, &c) != 0;
+
+        extra_character_defaults(id, &fallback);
+        ImGui::PushID(id);
+        std::string header = LongName(id) + " (" + Hex(id) + ", number " + std::to_string(extra_candidate_number(id)) +
+                             ", " + PageName(extra_place_page(place)) + ")";
+
+        if (ImGui::CollapsingHeader(header.c_str())) {
+            bool changed = false;
+            bool renamed = DrawText(id, 0, "Name", c.name, fallback.name, extra_name_check);
+
+            ImGui::TextDisabled("The short name goes between < and >: \"Giant-<Stinger>\" is Giant-Stinger, "
+                                "\"Stinger\" for short.");
+            if (renamed) {
+                extra_rename_costumes(id, &c); // a new name renames the four costumes the game's menu changed
+                changed = true;
+            }
+            changed |= DrawText(id, 1, "Height", c.height, fallback.height, extra_size_check);
+            changed |= DrawText(id, 2, "Weight", c.weight, fallback.weight, extra_size_check);
+            changed |= DrawMovesFrom(&c);
+            changed |= DrawHeadFrom(id, &c);
+            if (c.has_costumes) {
+                ImGui::TextDisabled("Its costumes are as the game's Costume Change menu left them: %s / %s / %s / %s.",
+                                    ShowName(c.costumes[0].name).c_str(), ShowName(c.costumes[1].name).c_str(),
+                                    ShowName(c.costumes[2].name).c_str(), ShowName(c.costumes[3].name).c_str());
+                ImGui::SetItemTooltip("A new name above renames all four; \"Back to the defaults\" gives back the "
+                                      "game's costumes too.");
+            }
+            if (changed) {
+                extra_character_set(id, &c);
+                SaveFile();
+            }
+            if (own && ImGui::Button("Back to the defaults")) {
+                extra_character_clear(id);
+                for (int field = 0; field < 3; field++) {
+                    mEdits.erase({ id, field });
+                }
+                SaveFile();
+            }
+        }
+        ImGui::PopID();
+    }
+
+    // A text field. The game gets the text once it fits (check returns no message); an empty field means the default,
+    // which shows greyed in it.
+    bool DrawText(uint16_t id, int field, const char* label, char* value, const char* fallback,
+                  const char* (*check)(const char*)) {
+        auto found = mEdits.find({ id, field });
+        char edit[EXTRA_TEXT];
+
+        std::snprintf(edit, sizeof(edit), "%s", found != mEdits.end() ? found->second.c_str() : value);
+        ImGui::SetNextItemWidth(ImGui::GetFontSize() * 14);
+        bool typed = ImGui::InputTextWithHint(label, fallback, edit, sizeof(edit),
+                                              ImGuiInputTextFlags_CallbackCharFilter, AsciiOnly);
+        const char* problem = edit[0] != '\0' ? check(edit) : nullptr;
+
+        if (problem != nullptr) {
+            ImGui::SameLine();
+            ImGui::TextColored(ImVec4(1.0f, 0.4f, 0.4f, 1.0f), "%s", problem);
+        }
+        if (!typed) {
+            return false;
+        }
+        mEdits[{ id, field }] = edit;
+        if (problem != nullptr || std::strcmp(edit, value) == 0) {
+            return false;
+        }
+        std::snprintf(value, EXTRA_TEXT, "%s", edit);
+        return true;
+    }
+
+    bool DrawMovesFrom(ExtraCharacter* c) {
+        uint16_t id;
+        char name[EXTRA_TEXT];
+        std::string preview = "its own";
+        bool changed = false;
+
+        for (int i = 0; extra_page_wrestler(i, &id, name, sizeof(name)); i++) {
+            if (id == c->moves_from) {
+                preview = std::string(name) + " (" + Hex(id) + ")";
+            }
+        }
+        ImGui::SetNextItemWidth(ImGui::GetFontSize() * 14);
+        if (ImGui::BeginCombo("Moves from", preview.c_str())) {
+            if (ImGui::Selectable("its own", c->moves_from == 0)) {
+                c->moves_from = 0;
+                changed = true;
+            }
+            for (int i = 0; extra_page_wrestler(i, &id, name, sizeof(name)); i++) {
+                if (ImGui::Selectable((std::string(name) + " (" + Hex(id) + ")").c_str(), id == c->moves_from)) {
+                    c->moves_from = id;
+                    changed = true;
+                }
+            }
+            ImGui::EndCombo();
+        }
+        ImGui::SetItemTooltip("The wrestler whose profile, moves and animations it wrestles with; it keeps its own\n"
+                              "look, name and sounds. A manager's or valet's own keep it outside the ring, with no\n"
+                              "grapples. Where it comes to ringside with the wrestler it manages, it stays a manager.");
+        return changed;
+    }
+
+    // The character whose head it wears: any on the pages, a manager or a valet, but not itself (that is its own).
+    bool DrawHeadFrom(uint16_t self, ExtraCharacter* c) {
+        uint16_t id;
+        char name[EXTRA_TEXT];
+        std::string preview = "its own";
+        bool changed = false;
+
+        for (int i = 0; extra_head_donor(i, &id, name, sizeof(name)); i++) {
+            if (id == c->head_from && id != self) {
+                preview = std::string(name) + " (" + Hex(id) + ")";
+            }
+        }
+        ImGui::SetNextItemWidth(ImGui::GetFontSize() * 14);
+        if (ImGui::BeginCombo("Head from", preview.c_str())) {
+            if (ImGui::Selectable("its own", c->head_from == 0 || c->head_from == self)) {
+                c->head_from = 0;
+                changed = true;
+            }
+            for (int i = 0; extra_head_donor(i, &id, name, sizeof(name)); i++) {
+                if (id != self &&
+                    ImGui::Selectable((std::string(name) + " (" + Hex(id) + ")").c_str(), id == c->head_from)) {
+                    c->head_from = id;
+                    changed = true;
+                }
+            }
+            ImGui::EndCombo();
+        }
+        ImGui::SetItemTooltip("The character whose head it wears: the face, hair and neck, and the skin tone they\n"
+                              "give its body. The game's Costume Change menu then offers that character's heads.\n"
+                              "Only the 3D model changes: the select screen's picture stays its own. A model\n"
+                              "already on screen keeps its old head until the game builds it again.");
+        return changed;
+    }
+
+    std::shared_ptr<Ship::ConsoleVariable> mCvars;
+    std::map<std::pair<uint16_t, int>, std::string> mEdits; // each character's text fields as typed, until they fit
+};
+
+} // namespace
+
+void AddExtraCharactersWindow(const std::shared_ptr<Ship::ConsoleVariable>& cvars,
+                              const std::shared_ptr<Ship::Window>& window) {
+    int enabled;
+    uint16_t places[EXTRA_PLACES];
+
+    ReadSettings(cvars, &enabled, places);
+    extra_characters_set(enabled, places);
+    LoadFile();
+    extra_characters_set_costume_hook(SaveFile);
+    window->GetGui()->AddGuiWindow(std::make_shared<ExtraCharactersWindow>(cvars, window));
+}
+
+void ExtraCharactersGameFrame() {
+    if (extra_characters_pending() && game_vars_overlay() == 1) {
+        extra_characters_apply();
+    }
+}
+
+} // namespace td

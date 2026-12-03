@@ -26,9 +26,12 @@ face, costumes, colours) by its id, and its profile, moves and animations as thr
 
 A manager or valet plays as one, not as a wrestler: its profile marks it as a ringside companion, so it starts on the
 floor, cannot grapple or block, and the computer takes it back out of the ring; its move table has no grapple moves.
-Some also take double damage. To wrestle with one, give it a wrestler's moves with `--moves-from`.
+Some also take double damage. To wrestle with one, give it a wrestler's moves with `--moves-from`, or in the game put it
+on a select page with the port's Extra Characters, which gives it a wrestler's moves ([GAME_CODE.md](GAME_CODE.md),
+"Extra Characters").
 
-A character with no name is in none of the game's name tables, so the menus never offer it. Group is the select-screen
+A character with no name is in none of the game's name tables, so the menus never offer it; the port's Extra
+Characters can put it on a select page with a name of your choosing. Group is the select-screen
 page or the table the name is in. Each page's name is the text of the logo the select screen shows above it, a picture
 in the ROM ("The groups" below gives its id): nWo White (nWo Hollywood), nWo Red (the Wolfpac), Raven's Flock, WCW 1,
 WCW 2, WCW 3, WCW 4 (the cruiserweights), EWF and DAW. EWF and DAW are the game's made-up promotions, whose wrestlers
@@ -68,6 +71,10 @@ managers' and valets' tables carry the Cruiserweight 2 logo (`0x0C4`). In the po
 "Cruiserweight: all groups" makes the Cruiserweight championship show the 9 pages instead, so a wrestler of any group
 can enter it; its contenders are still drawn from its 14 cruiserweights.
 
+A page shows nine wrestlers at most. nWo Red, EWF and DAW have room (5, 6 and 6) and no wrestler to unlock, so the
+port's Extra Characters (F1, Enhancements) can add up to 4, 3 and 3 characters under their lists, from those the game
+never offers: 0x20A, the managers, the valets and the wrestlers with no name.
+
 ## The Profile column
 
 A character is made of two halves:
@@ -93,6 +100,36 @@ The Profile column gives the number of the first piece, the profile; the other t
 
 [PROFILES.md](PROFILES.md) says what is inside a profile, byte by byte, and lists all 76 with their values.
 - `--moves-from` swaps these three pieces for another character's and leaves the look as it is.
+
+## The heads
+
+A character's head is the 3D head the game builds on its body: the neck, the head with its face, and for some a third
+piece, such as Sting's hair. The game keeps a list of heads for each character (`D_80032B44`: the bank, then the index,
+then the list), and a costume picks one by its number (the costume's byte `+0x24`, the "Mask" of the game's Costume
+Change menu). Sting has three, his face paints; Ultimo Dragon nine, his masks; most characters one. A head also names a
+skin tone for the body: each body part but the neck and the head has a shade table (resources `0xA52` to `0xA61`), and
+the colours its palette marks as skin take that row of it (`func_8000B884`): 0, Sting's; 1, Hollywood Hogan's tan; 2,
+Vincent's dark skin.
+
+Characters share lists. The characters the original game never puts in a match wear these:
+
+| Characters | Wear the heads of |
+| :-- | :-- |
+| `0x006` | Sting (`0x001`), all three |
+| `0x102`, `0x103`, `0x104`, `0x109`, `0x10A`, `0x10C` | Fit Finley (`0x101`) |
+| `0x20B` | Hollywood Hogan (`0x201`), all three |
+| `0x30A` | Ultimo Dragon (`0x301`), all nine masks |
+| `0x402` | Glacier (`0x401`) |
+| `0x906` | Woman (`0x905`), the truck driver of the intro |
+| `0x806` Ted Debisas, `0x807` James Bandenderg | Vincent (`0x808`) |
+| `0x903` Jackreen, `0x904` Sister Sherri | Sting (`0x001`), all three |
+
+`0x20A` has a head of its own, whose pictures are copies of Sting's white face paint. The wrestler `0x20D` and the
+manager `0x801`, both Eric Bischoff, share one list. Of the 137 face pictures the heads use, only two belong to no
+character the game puts in a match: `0x20A`'s and the truck driver's (`0x905`, `0x906`).
+
+Extra Characters' **Head from** ([GAME_CODE.md](GAME_CODE.md), "Extra Characters") gives a character in a place the
+heads of another.
 
 ## The list
 

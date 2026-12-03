@@ -458,7 +458,8 @@ without a depth buffer, so that order alone decides which object covers which.
 - F1 shows the menu bar, with three menus, as Ship of Harkinian has them: the program's own settings, what the port adds
   to the game, and the debugging tools. Its Settings menu opens the Input Editor (the controls), and its Graphics
   submenu holds the graphics settings (below, "The graphics settings"). Its Enhancements menu opens the Costume Colours
-  (below, "The Costume Colours") and the Sound Player (below, "The Sound Player"); its Boot submenu chooses how the game
+  (below, "The Costume Colours"), Extra Characters (below, "Extra Characters") and the Sound Player (below, "The Sound
+  Player"); its Boot submenu chooses how the game
   starts (below, "The splash screen"); and its Championship submenu sets the number of matches in a championship run for
   every title (1 to 9; the original game's 9, saved in the settings file as `gChampionshipMatches`): the game reads it
   when a run starts (`port_championship_matches`, `src/game_sdk.c`), and a shorter run leaves out the first contenders
@@ -603,6 +604,87 @@ again because their palettes changed (LibUltraShip patch 0009). The colour is th
 every match, and is kept in the settings file as `gCostumeColour1_001` and `gCostumeColour2_001` (for character
 0x001), 0xRRGGBB; unticking removes it. The game's own save is left alone, so the original game's Costume Change choice
 comes back when you untick.
+
+### Extra Characters
+
+The Extra Characters window (`src/dev/extra_characters_window.cpp`; F1, Enhancements, Extra Characters) puts characters
+the game has but never offers on its character select: up to 4 under the wrestlers of nWo Red, 3 under EWF and 3 under
+DAW. A page shows nine wrestlers at most, and these three pages have room (5, 6 and 6) and no wrestler to unlock, so a
+character there never takes the place of one the player unlocks. The window offers 25 characters
+([CHARACTERS.md](CHARACTERS.md)):
+
+- 0x20A, a big wrestler with Sting's white-face head, who has no name in the game: here Giant-Stinger, 6'7", 300 lbs.;
+- the eight managers and the five valets;
+- eleven wrestlers with no name in the game, who wrestle with Sting's profile, moves and animations (0x006, 0x102,
+  0x103, 0x104, 0x109, 0x10A, 0x10C, 0x20B, 0x30A, 0x402 and 0x906). They are called "Unnamed" and their id until you
+  name them.
+
+Its checkbox turns the places on or off; off, every page is the original's. Each of the ten places has a list to pick
+its character, or none. A character can have one place, and a page's places fill from the top. The settings file keeps
+the choices: `gExtraCharacters.Enabled`, and `gExtraCharacters.Place1` to `Place10`, the character id in each place (0
+for none): places 1 to 4 are on nWo Red, 5 to 7 on EWF and 8 to 10 on DAW.
+
+For each character in a place the window edits:
+
+- **Name**, as the game writes its names: the long name is the text without its marks, and the short name, which the
+  menus show where room is short, is the text between `<` and `>`. "Giant-<Stinger>" gives "Giant-Stinger" and
+  "Stinger". Text between `{` and `}` goes into the short name only. A long name holds up to 24 characters and a short
+  one up to 10, from the game's font (space to ~).
+- **Height** and **Weight**, as the game writes them (`6'7"`, `300lbs.`), up to 8 characters each.
+- **Moves from**, for a manager or valet: the wrestler whose profile, moves and animations it wrestles with. Its own
+  profile marks it as a ringside companion (CHARACTERS.md): it starts on the floor, cannot grapple, and the computer
+  takes it back out of the ring. By default it borrows from the first wrestler it manages in the game (Jimmy Hart
+  borrows Meng's), or from Sting when it manages no one. It keeps its own look, name and sounds.
+- **Head from**: the character whose head it wears, any wrestler on the pages, a manager or a valet: the face, the
+  hair and the neck, and the skin tone the head gives the body ([CHARACTERS.md](CHARACTERS.md), "The heads"). It wears
+  that head wherever the game builds its 3D model while it has a place: the select screen, the Costume Change menu, a
+  match, ringside and the intro. The Costume Change menu then offers that character's heads (its "Mask"), so each
+  costume can wear any of them. Only the 3D model changes: the select screen's picture stays the character's own. A
+  model already on screen keeps its old head until the game builds it again.
+
+A manager in a place wrestles wherever it is a player: picked, drawn as an opponent, or running in. A singles match
+also brings each wrestler's manager to ringside (Eric Bischoff with Hollywood Hogan, Jimmy Hart with Meng): one it
+brings that way stays a manager, as in the original game.
+
+The game's Costume Change menu works for these characters as for every wrestler: four costumes, each with its names and
+colours. The game's save keeps costumes for the first 64 wrestler numbers only, and these characters have higher ones
+(the managers 64 to 71, the valets 72 to 76, and the port's 77 to 88 for those with no name), so the port keeps their
+costumes in its own file. It puts them back each time the game builds its costume records afresh (`func_8002BAB8`: the
+first time the menus need them, and when the game makes a new save).
+
+That file is `td-alt-wrestler.json`, beside the settings file. It holds an entry for each character you changed, or
+whose costumes the game changed, under its id (`"0x20A"`): `name`, `height` and `weight` (left out for the defaults),
+`movesFrom` (a character id; `"0x000"` for its own moves), `headFrom` (a character id; `"0x000"` for its own
+head), and `costumes`, four of them, each with its long name
+(`name`), short name (`short`) and `look`: the four values the save keeps of a costume, as 8 hexadecimal digits. A
+name's byte past ~ (a symbol of the menu's keyboard, such as ♂) is written `\xHH`, and a backslash `\x5C`. Deleting
+the file gives every character its defaults back. The file holds only your own text and choices, no data from the ROM.
+
+A change takes effect between two of the game's frames while the menus run. During a match it waits until the match
+ends, because a match looks the name entries up as it goes.
+
+A character in a place is a wrestler like the others: a championship run can draw it as a contender (but for the
+Cruiserweight title, whose contenders stay its 14 cruiserweights), a battle royal can bring it in, and it can win a
+title. When a title is held by a character no page has any more (the setting turned off, or its place given to
+another), the title goes back to its original holder, as a new save has it: when the save loads, and when the setting
+changes.
+
+How it works (`src/extra_characters.c`): each character in a place gets a name entry of the port's, and the page's name
+table points at a list of the port's, the page's own entries followed by the extra ones, its count grown by as many.
+With the setting off the table points at the game's own list again. Every game function that goes through the pages
+sees them: the select screen, the battle royal's line-up and the championship's contenders. A character with no name
+entry in the game gets a wrestler number of the port's, from 77 up: on PC the game's costume memory has room for 96
+numbers instead of 80. The decompilation's `docs/port.md` ("What port.h provides") names the game functions that ask
+the port: for a manager's moves, the contenders, costumes past the save's 64, and the titles.
+
+Head from needs no game function to ask: the character's entry in the game's head lists (`D_80032B44`) holds the other
+character's list instead of its own, so every function that looks its heads up finds that one: `buildPlayerBodyParts`
+the shapes, `func_8000C1B8` the pictures and palettes, the functions that set a player up the skin tone, and
+`func_8000B41C` how many heads the Costume Change menu offers. The lists themselves are shared and stay as they are.
+Any head fits any body: every look of every body type has an entry for each of the three skin tones (`func_8000C1B8`
+reads it), and the largest head on the largest body takes 641 of the 700 vertices a player's model has room for
+(`func_8000C91C`), against 627 for the game's own largest. When the setting changes, a player that wears the character
+and whose head number the new list lacks takes the first head, as the game does when it sets a player up.
 
 ### Playing the match
 

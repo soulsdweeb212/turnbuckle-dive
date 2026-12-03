@@ -396,9 +396,18 @@ if(TD_GAME_CODE)
         target_link_libraries(td_game_functions PUBLIC td_game_vars)
         td_strict(td_game_functions)
 
+        # Extra Characters (src/extra_characters.h): the work in the game's own tables, so it is compiled with the
+        # game's settings and headers, like src/dev/dev_records.c. The game's files call its port.h functions, so it
+        # goes wherever the SDK goes.
+        add_library(td_extra_characters STATIC src/extra_characters.c)
+        td_game_code(td_extra_characters)
+        target_include_directories(td_extra_characters PRIVATE src)
+        target_compile_options(td_extra_characters PRIVATE ${TD_GAME_WARNINGS})
+        target_link_libraries(td_extra_characters PUBLIC td_game_vars)
+
         # The SDK functions the developer program's files call and the port does not provide yet (src/game_sdk.c).
         add_library(td_game_sdk STATIC src/game_sdk.c)
-        target_link_libraries(td_game_sdk PUBLIC td_core td_game_vars)
+        target_link_libraries(td_game_sdk PUBLIC td_core td_extra_characters td_game_vars)
         td_strict(td_game_sdk)
     endif()
 endif()
@@ -770,6 +779,7 @@ if(TD_BUILD_HELLO)
         # it unless --headless is given, and the splash screen before the developer boot (src/splash.cpp). They need
         # LibUltraShip, so they come with td_window.
         target_sources(turnbuckle-dive PRIVATE src/dev/inspector.cpp src/dev/move_list.cpp src/dev/player_console.cpp src/dev/costume_colours.cpp
+            src/dev/extra_characters_window.cpp
             src/dev/sound_test.cpp src/dev/sound_player.cpp src/audio/sound_output.cpp src/splash.cpp)
         target_link_libraries(turnbuckle-dive PRIVATE td_window)
         target_compile_definitions(turnbuckle-dive PRIVATE TD_INSPECTOR)
