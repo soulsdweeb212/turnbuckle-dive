@@ -10,29 +10,11 @@ Turnbuckle Dive is a PC port of WCW/nWo Revenge (Nintendo 64), built on
 ## No game assets included
 
 This repository contains no ROM data, graphics, models, sounds or music from the game, and it never will. To use it you
-must supply your own legally obtained copy of the game's ROM; the port reads it at run time (and, later, an extractor
-builds an asset archive from it on your machine). Do not open issues or pull requests that contain game data.
+must supply your own legally obtained copy of the game's ROM; on its first launch the port builds the game's archive
+(`revenge.o2r`) from it, on your machine. Do not open issues or pull requests that contain game data.
 
 Turnbuckle Dive is a fan project. It is not affiliated with or endorsed by THQ, AKI Corporation, Nintendo, WWE or
 any rights holder of WCW or nWo. All trademarks belong to their owners.
-
-## Roadmap
-
-| Phase | Done when | Status |
-|---|---|---|
-| P0 | groundwork in the decompilation's source is in and its ROM still builds byte-identical | done |
-| P1 | the native build links and opens a window | done |
-| P1.5 | a model from the game draws on screen | done |
-| P2 | it boots to the first screen | done |
-| P3 | menus and controllers work | done |
-| P4 | a match runs | done |
-| P5 | audio plays | done |
-| P6 | saves work | done for the cartridge's saves |
-| P7 | Windows and macOS builds, and the asset extractor that writes the game's `.o2r` archive from your ROM | Windows and the extractor done; macOS is optional and not planned now |
-| Later | the port runs on the R36S, a handheld with an ARM64 processor and Linux | planned |
-
-Linux (x86-64) came first, then Windows (x64). Open design decisions are listed in
-[docs/DECISIONS.md](docs/DECISIONS.md).
 
 ## Building (Linux and WSL)
 
@@ -85,6 +67,7 @@ and says why.
 [docs/GAME_CODE.md](docs/GAME_CODE.md) explains how the game's code is compiled, tested and stepped through.
 [docs/CHARACTERS.md](docs/CHARACTERS.md) lists the game's 88 characters by id (`0xBNN`), with their names.
 [docs/PROFILES.md](docs/PROFILES.md) explains the profiles that decide how they fight, and lists all 76.
+[docs/DECISIONS.md](docs/DECISIONS.md) lists the port's design decisions.
 
 Configuring applies the fixes in `cmake/patches/libultraship` to the submodule's files, and `git status` does not list
 them. When a pull moves the submodule to another commit, run `git -C lib/libultraship checkout -- .` before
