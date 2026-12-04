@@ -17,15 +17,29 @@
  *   a block of 10208). Read past a PC allocation of exactly 10200 bytes, those bytes could be memory the program does
  *   not own. AddressSanitizer (the asan preset) reports an access past the rounded block. It has no size limit like
  *   the N64's 2 MiB heap; if the PC itself runs out of memory, it stops the program.
- * - port_heap_free frees a block of port_heap_alloc; the game's releaseHeapBlock has already ignored NULL. */
+ * - port_heap_free frees a block of port_heap_alloc; the game's releaseHeapBlock has already ignored NULL.
+ * - While the Move Viewer runs game code on memory of its own (src/dev/move_viewer_game.c), it hands the two over to
+ *   functions of its own (port_heap_divert), so that what the game code allocates then is the viewer's, not the
+ *   game's. */
 #include <stdlib.h>
 
 #include "game.h"
 #include "dev/order_check.h"
 
+static const PortHeapDivert *g_divert;
+
+void port_heap_divert(const PortHeapDivert *divert) {
+    g_divert = divert;
+}
+
 void *port_heap_alloc(uint32_t bytes) {
     size_t rounded = ((size_t)bytes + 15) & ~(size_t)15; /* the game's 16-byte units */
-    void *block = calloc(1, rounded != 0 ? rounded : 16);
+    void *block;
+
+    if (g_divert != NULL) {
+        return g_divert->alloc(g_divert->user, bytes);
+    }
+    block = calloc(1, rounded != 0 ? rounded : 16);
 
     if (block == NULL) {
         port_fatal("allocateHeap: no memory for 0x%X bytes", bytes);
@@ -35,5 +49,9 @@ void *port_heap_alloc(uint32_t bytes) {
 }
 
 void port_heap_free(void *block) {
+    if (g_divert != NULL) {
+        g_divert->release(g_divert->user, block);
+        return;
+    }
     free(block);
 }

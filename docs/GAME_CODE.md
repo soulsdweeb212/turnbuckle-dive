@@ -471,17 +471,17 @@ without a depth buffer, so that order alone decides which object covers which.
   the other titles show in place of its own two (`docs/CHARACTERS.md`, "The groups"), while its 8 contenders are still
   drawn from its list of 14 cruiserweights (`port_cruiserweight_all_groups`). Without a window (`--headless`, the
   tests) a run has 9 matches and the Cruiserweight title keeps its own pages. Its Debug menu opens the Match Inspector,
-  the Player Console (below, "The Player Console"), the Move List (below, "The Move List"), the Sound Test and
-  LibUltraShip's Console, Stats and Gfx Debugger. At the bar's right-hand end, Quit closes the window and ends the
-  program, and Reset starts the program again with the same options, so the game boots afresh (as the Boot setting
-  says), as after a console's reset button (Ctrl+R and the console's `reset` do the same). The game cannot be started
-  over inside the program: its boot loop never returns, and its variables have changed since the ROM filled them. While
-  the bar shows, the mouse cursor stays visible; otherwise it hides a few seconds after the mouse last moved, except
-  under a debugger, where it always stays visible (stopped at a breakpoint, the program runs no frames that could show
-  it again), and under WSL. Under WSL the window opens on WSLg's Wayland display: on its X11 display no cursor shows
-  over the window (`src/context.cpp`; setting `SDL_VIDEO_DRIVER=x11` chooses X11 anyway). The Gfx Debugger's Debug
-  button holds the match on its current frame and lists the frame's commands as a tree; clicking one draws the frame
-  only up to it. Resume Game lets the match go on.
+  the Player Console (below, "The Player Console"), the Move List (below, "The Move List"), the Move Viewer (below, "The
+  Move Viewer"), the Sound Test and LibUltraShip's Console, Stats and Gfx Debugger. At the bar's right-hand end, Quit
+  closes the window and ends the program, and Reset starts the program again with the same options, so the game boots
+  afresh (as the Boot setting says), as after a console's reset button (Ctrl+R and the console's `reset` do the same).
+  The game cannot be started over inside the program: its boot loop never returns, and its variables have changed since
+  the ROM filled them. While the bar shows, the mouse cursor stays visible; otherwise it hides a few seconds after the
+  mouse last moved, except under a debugger, where it always stays visible (stopped at a breakpoint, the program runs no
+  frames that could show it again), and under WSL. Under WSL the window opens on WSLg's Wayland display: on its X11
+  display no cursor shows over the window (`src/context.cpp`; setting `SDL_VIDEO_DRIVER=x11` chooses X11 anyway). The
+  Gfx Debugger's Debug button holds the match on its current frame and lists the frame's commands as a tree; clicking
+  one draws the frame only up to it. Resume Game lets the match go on.
 - Closing the window ends the program.
 
 The inspector only reads the game's records, through `src/dev/dev_records.c`, which is compiled with the game's
@@ -580,6 +580,141 @@ program as `moves_0x137.json` (for profile 0x137), and "Save all as JSON" writes
 field layout (`fieldLayout`: each field's word, first bit, bit count and whether it is signed), then the tables, each
 with where its resources are in the ROM and its entries: slot, offset, the six words, the animations and the fields'
 values.
+
+### The Move Viewer
+
+The Move Viewer (`src/dev/move_viewer.cpp` and `src/dev/move_viewer_game.c`; F1, Debug, Move Viewer) plays the moves of
+a wrestler's profile on two stand-in wrestlers, in a small scene of the window's own. It works on any screen of the
+game (the title, the menus, a match, the game paused) and changes nothing in the game: the game plays on exactly as it
+would with the window closed (see "How it stays apart from the game" below).
+
+The stand-ins are always AKI man (character 0x601) and THQ man (the same character in his second costume), because who
+plays a move does not change it: the profile does. A profile is the set of resources that holds a wrestler's moves
+(see "The Move List"), and several characters can share one. Choose a profile from the list at the top, or step
+through the 75 profiles with the two arrows beside it. Each profile in the list shows the characters that fight with
+it, those with a name first; one the game has no name for shows its character id (0x1C7 shows 0x20A, a character that
+no menu offers). The entry chosen stays when the profile changes, so one move can be watched profile after profile;
+when a profile has no animation for that entry, the window says so and shows no picture.
+
+**The list.** It has the Move List's 279 entries, with the kind of move each one is and what it is. Without "All
+moves" it lists only the grapples, strikes, turnbuckle moves and dives that the chosen profile has: an entry the
+profile's move table leaves empty (six zero words) is left out even where the animation list has animations for it.
+"All moves" lists every entry: counters and reversals, taunts, holds, entries the game never starts. There an entry
+with no move is grey but can still be chosen, to see its animations, and one with no animation cannot be chosen. Which
+entry is which kind (the table `kEntries`) comes from the game code that starts each one, named in the table's
+comments: `D_800E3C20` and `func_800D00FC` for the grapples, `func_800C5440` and `func_800C5A28` for the strikes,
+`func_800DBB80` for the moves from the top turnbuckle, and so on. Two kinds of profile differ: nine whose B grapples
+make a combo (the profile's flag at +0x38, bit 0), where 0x021, 0x026 and 0x02B are combo hits and two entries after
+each is the last hit, and thirteen that do not grapple at all (bit 1 or 41: managers, valets and the like), whose
+entries 0 to 6 are strikes. A label ending in "?" gives the likely meaning of an entry whose code has not been followed
+step by step. The directions are the pad's bits that the game adds to a move, as in the Move List.
+
+**What the two play.** An entry's animations are its part of the profile's animation list: `D_80030570` gives each
+entry's first value in the list, and the game's animation id is the list's value plus 0x110B, as in the Move List. In
+a grapple, a counter, a hold (entries 0x0EF to 0x10F), a grapple of an opponent on the turnbuckle (0x078 and 0x079)
+and the four entries beside the specials (0x03B, 0x03C, 0x042 and 0x043), the animations come in pairs, one for each
+wrestler: the first stand-in plays the first, third, fifth ... and the second stand-in the second, fourth, sixth ...,
+a pair at a time (the decompilation's `notes/move_viewer/slots_notes.md`, "The exact rule"). Every other entry (a
+strike, a taunt, a dive, a move from the top turnbuckle) is one wrestler's: only the first stand-in is shown, and each
+of its animations is one step of the move. Before an entry is chosen, and after Stop, the first stand-in stands in the
+profile's pose of the menus (entry 0x0BB).
+
+**Where the second one stands.** When a move between two wrestlers starts, the game puts them in a set place against
+each other, and the viewer puts the stand-ins the same way, from places measured in matches (`PlaceOf`): in front,
+facing each other with their hips 77.4 apart (in the game's units); from behind (entries 0x03D to 0x043, and 0x079),
+the second one's hips 24 ahead of the first one's, facing the same way; in the reversals of a grapple from behind
+(0x044 and 0x045), 24.7 behind; on the ground (0x0C4 to 0x0CB), the one lying down 130 or 150 from where the first one
+stands, lying one way or the other (in a reversal the one lying down is the first). The place for 0x0CA is a guess,
+because no measured match showed it. "Second wrestler's place", under the controls, moves the second one for the entry
+shown: ahead, aside, which way it faces, and whether its hips or its position (the point the game keeps for a
+wrestler) go to that place. "As the game places it" puts it back. It is not saved: the next entry starts from the
+game's place again.
+
+**Playing.** The viewer counts the frames itself, one frame of the animation for each frame of the game at the normal
+speed (30 a second), so it plays the same on every screen, with the game paused too. Pause and Play stop and go on;
+Start goes back to the first frame of the first step; the two arrows go one frame back or on, and pause; Stop goes back
+to the pose of the menus. Speed plays at a half, a quarter or an eighth. "Each animation in turn" (on at first) plays
+an entry's steps one after another; off, the step shown plays again and again. The Frame slider shows any frame of the
+step. "Keep in place" (on at first) keeps the first stand-in's hips over the middle of the picture: many moves carry a
+wrestler across the ring and out of the picture, so both stand-ins are moved back by as much as the animation has
+carried the first one, which keeps the two where they are to each other. Up and down are left as the animation has
+them. An animation is stored so that each frame is worked out from the one before it, so to show frame 20 the game's
+`poseEntityAtAnimFrame` goes through frames 0 to 19 first, and going back starts again from frame 0.
+
+**View.** It sets the camera. Turn goes round the two (0 looks from the side, square to the way the first one faces
+when the step starts); Tilt is how far above the floor the camera looks down from; Distance is how far away it is;
+Height is how high above the floor the point it looks at is (between the two stand-ins' hips at the start of the
+step); Field of view is how much it takes in, top to bottom. "As at first" puts them back: from the side, 10 degrees
+up, 400 away, a height of 95 and 45 degrees.
+
+The settings file keeps the window's choices, so it comes back as it was: `gMoveViewer.Profile`, `Entry`, `AllMoves`,
+`Speed`, `InTurn`, `InPlace`, `ViewTurn`, `ViewTilt`, `ViewDistance`, `ViewHeight` and `ViewFov`, and
+`gMoveViewerShown` for whether the window is open.
+
+**How it stays apart from the game.** The stand-ins are built, posed, lit and drawn by the game's own code, the same
+functions that build and pose the wrestlers in the menus. That code keeps everything it uses in main's variables (the
+decompilation's `src/main`): the wrestler slots, the pool of work blocks, the animation streams, the camera, the
+picture's lists and so on. So the viewer keeps a whole copy of main's variables of its own, about 400 KB (the ranges
+`game_var_sections` gives for overlay 0; see "The game's variables"). To make a picture, it puts the game's variables
+aside, puts its own in their place, calls the game's functions, and then puts its own away and the game's back. The
+game is waiting all the while: the viewer runs at the end of a game frame, when the window draws it, on the game's own
+thread.
+
+Some of what the game's code touches belongs to the port rather than to main's variables, so while the viewer's copy is
+in, these switches of the port are on:
+
+- Memory: the game's heap (`allocateHeap`) gives memory the viewer owns (`port_heap_divert`, `src/game_heap.c`). The
+  viewer never gives that memory back to the system, so no address it has used can later be the game's.
+- Handles: on PC the game keeps 32-bit numbers where the N64 kept addresses, and the port hands out a number, a
+  handle, for each PC address that needs one (`src/slots.c`), counting up from 1 in the order they are asked for. If
+  the viewer's handles were counted the same way, the game's next handle would get a different number than without the
+  viewer. So the viewer's handles are counted down from the top of the table (`port_slots_from_top`) and kept in an
+  index of their own, which only the viewer's code looks in: the game's handles keep their numbers, and the game is
+  never given one of the viewer's.
+- Graphics: the game's code hands each finished list of drawing commands to the port as a graphics task; the viewer's
+  go to the viewer's own list, not into the game's frame (`port_gfx_divert`, `src/game_sdk.c`).
+- Loads: the viewer loads the profile's move table and animation list, and the stand-ins' models and textures, with the
+  game's loader, but they are not counted as the game's loads (`port_res_quiet`, `src/port.c`), so the developer
+  match's resource log and load count are what they would be without the viewer.
+- The game trace, in the trace build, notes nothing (`game_trace_pause`; `docs/TESTING.md`, "The game trace"). The
+  viewer's own file is compiled there without the trace's call at the start of each function (`CMakeLists.txt`), so
+  a run's trace holds the same functions, calls and frames with the window open as without it.
+
+**How the copy is made.** The first time the window needs a picture, the viewer makes its copy the way the game makes
+its own when it starts: main's variables as the game starts them (`game_vars_load(0)`), with three values taken from
+the game's, which the viewer only reads (the resource tables `D_800482E0` and `D_800482E4`, and the segment-1 block
+`D_8007E228`). Then come the steps of the game's start-up that the scene needs: the render-list records, the task
+buffers and the pool of work blocks, from the viewer's memory; `func_80001260` for the counters; `func_80008810` for the
+animations, with their sounds then turned off; `func_8002B750` for the costume records, which the game builds the first
+time its menus need them (the viewer's hold the default costumes); and `func_8000C91C` for slots 0 and 1, the two
+stand-ins, as the menus start their scene. Each stand-in is given its character as the character select does: the
+costume's record (`func_8002B7E0`), `func_8000CFD4`, then the textures (`func_8000C1B8` with 1, then 0).
+
+**A picture.** Each stand-in is posed (`poseEntityAtAnimFrame`), its shadow is laid on the floor (`func_8000CD18`) and
+its vertices are lit (`func_800018C4`) by a light high above the camera's side. Then the camera is set
+(`setCameraView`), the work blocks are sorted (`func_80001EA8`), and the port builds the picture's lists from the
+viewer's frame record, as it does for the game's frame (`port_render_frame`). Fast3D reads the matrices, vertices and
+textures a list names from memory only when it draws the list, which is after the viewer has put the game's variables
+back. So the viewer goes through the picture's lists first and points every address that names one of main's
+variables (the camera's matrix, for one) at the same place in its own copy, which keeps the viewer's values until the
+next picture; a list of the game's that holds such an address is copied, and the copy is used. Odd addresses are
+segment addresses, which Fast3D works out itself, and are left alone.
+
+**The window.** In each window frame, after the GUI is drawn and before Fast3D runs the game's frame (`DrawWindowFrame`
+in `src/dev/inspector.cpp`), the viewer gives Fast3D a short list to run in place of the game's frame: the game's frame
+first, as it is, then `G_SETFB` (draw into a framebuffer of the viewer's own, 480 by 240 as the game's picture), the
+viewer's picture, and `G_RESETFB` (back to the window). The window shows that framebuffer as an image, at 4:3 as the
+game's picture is shown. A new picture is made only when something has changed (the frame, the entry, the profile, the
+place or the view). The monitors, the frame dumps and the Gfx Debugger still see the game's frame alone.
+
+**The checks.** A debug build checks after every pass that it changed nothing of the game's: main's variables must come
+back byte for byte, and the overlays' (the menus' or the match's) must not change at all; otherwise the program stops
+and names the section and the offset that changed. To check a whole run, play the same match twice, once with
+`gMoveViewerShown` 1 in the settings file and once with 0 (`turnbuckle-dive --dev-match --seed 7 --time-limit 1
+--wr-log on.txt`, then the same with `off.txt`): the two wrestler logs are the same byte for byte, and so are two
+`--res-log` files. The order build (`TD_ORDER_CHECK`; `docs/TESTING.md`, "The byte-order check") has no Move Viewer,
+and the window says so: its check follows the widths the game's code writes in memory, and the viewer's copying is not
+game code, so the check would take the viewer's values for the game's.
 
 ### The Costume Colours
 

@@ -86,16 +86,31 @@ uint32_t port_res_loaded_count(void);
 /* Sets a function that port_res_loaded calls with the id of each resource the game loads, after converting it; NULL
  * for none (src/port.c). The developer match logs loads with it. */
 void port_res_hook(void (*hook)(uint32_t id));
+/* While on is nonzero, port_res_loaded still converts each resource but neither counts it nor calls the hook
+ * (src/port.c): the Move Viewer's loads are not the game's. */
+void port_res_quiet(int on);
 /* The most handles the handle table holds, handle 0 (NULL) included: 2^20 (src/slots.c). */
 #define PORT_SLOT_CAP 0x100000u
-/* How many handles the table has given out so far, 0 not counted (src/slots.c). */
+/* How many handles the table has given out so far, 0 not counted (src/slots.c); the Move Viewer's are not counted. */
 uint32_t port_slot_count(void);
+/* While on is nonzero, a new address gets its handle from the top of the table down, apart from the game's numbers
+ * (src/slots.c). The Move Viewer turns it on while it runs game code on memory of its own. */
+void port_slots_from_top(int on);
 
 /* The game's heap on PC (src/game_heap.c; port.h says why the game's own cannot run on a 64-bit PC). port_heap_alloc
  * returns a block of at least `bytes` bytes, filled with zeros, and stops the program when there is no memory left;
  * port_heap_free frees one. */
 void *port_heap_alloc(uint32_t bytes);
 void port_heap_free(void *block);
+/* Hands port_heap_alloc and port_heap_free over to divert's two functions, with its user pointer, until it is called
+ * again with NULL (src/game_heap.c). alloc must give zeros, rounded and aligned as port_heap_alloc does. The Move
+ * Viewer uses it while it runs game code on memory of its own. */
+typedef struct {
+    void *(*alloc)(void *user, uint32_t bytes);
+    void (*release)(void *user, void *block);
+    void *user;
+} PortHeapDivert;
+void port_heap_divert(const PortHeapDivert *divert);
 
 /* The overlays (src/game_vars.c; port.h says how the boot loop uses them): port_overlay_of gives the overlay (1 or 2)
  * whose code and data the ROM holds from rom_start to rom_end, the range of an entry of the overlay table D_80036E30,
@@ -119,6 +134,9 @@ void port_present(int32_t kind);
 struct Gfx;
 void port_render_frame(void);
 void port_gfx_submit(const struct Gfx *list, uint32_t count, int32_t last);
+/* While add is not NULL, port_gfx_submit hands each task's list to add, with user, the list's commands without its
+ * G_ENDDL, instead of adding them to the frame (src/game_sdk.c). The Move Viewer collects its picture's list so. */
+void port_gfx_divert(void (*add)(void *user, const struct Gfx *list, uint32_t count), void *user);
 
 /* Game variables the port reads: the loader's two tables. Like every game variable, they are defined in the C file that
  * tools/game_vars.py writes into the build folder (src/game_vars.h). */

@@ -225,6 +225,15 @@ static void frame_add(const FrameCmd *cmds, uint32_t count) {
     g_frame_count += count;
 }
 
+/* The Move Viewer's collector of lists (port_gfx_divert), while it runs game code for its picture. */
+static void (*g_divert_add)(void *user, const struct Gfx *list, uint32_t count);
+static void *g_divert_user;
+
+void port_gfx_divert(void (*add)(void *user, const struct Gfx *list, uint32_t count), void *user) {
+    g_divert_add = add;
+    g_divert_user = user;
+}
+
 /* Checks each task as it comes, as the G7 gate asks: its list ends with G_ENDDL; every colour image it sets
  * (G_SETCIMG) is a real address, because Fast3D takes a fill rectangle into a NULL colour image for a depth clear; and
  * the frame sets one colour image only, the frame's own, which the first task's setup sets. On the N64 the frame's
@@ -237,6 +246,11 @@ void port_gfx_submit(const struct Gfx *list, uint32_t count, int32_t last) {
     (void)last;
     if (count == 0 || (cmds[count - 1].w0 >> 24) != G_ENDDL_OP) {
         port_fatal("port_gfx_submit: a task's list of %u commands does not end with G_ENDDL", count);
+    }
+    /* A list of the Move Viewer's picture (port_gfx_divert): its own, without the G_ENDDL, and not the frame's. */
+    if (g_divert_add != NULL) {
+        g_divert_add(g_divert_user, list, count - 1);
+        return;
     }
     for (i = 0; i + 1 < count; i++) {
         if ((cmds[i].w0 >> 24) == G_SETCIMG_OP) {

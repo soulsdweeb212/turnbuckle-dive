@@ -70,9 +70,14 @@ static uintptr_t g_base;              /* where the program is loaded */
 static int g_started;                 /* 1 once the game thread is chosen */
 static int g_full;                    /* 1 when a function found no room */
 static int g_written;                 /* 1 once the file is written */
+static int g_paused;                  /* 1 while the trace notes nothing (game_trace_pause) */
 static uint64_t g_other_calls;        /* calls from other threads (counted atomically) */
 static _Thread_local int t_role;      /* 0 not yet known, 1 the game thread, -1 another thread */
 static _Thread_local int t_inside;    /* 1 while this file's own code runs */
+
+void game_trace_pause(int on) {
+    g_paused = on;
+}
 
 void game_trace_write(void) {
     const char *path = getenv("TD_GAME_TRACE_OUT");
@@ -172,7 +177,7 @@ void __cyg_profile_func_enter(void *fn, void *site) {
         __atomic_fetch_add(&g_other_calls, 1, __ATOMIC_RELAXED);
         return;
     }
-    if (t_inside) {
+    if (t_inside || g_paused) {
         return;
     }
     t_inside = 1;

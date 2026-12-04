@@ -6,4 +6,8 @@
  * ends with _Exit, which leaves out the exit handlers (the developer boot), calls it first. */
 void game_trace_write(void);
 
+/* While on, the trace notes nothing: the Move Viewer runs the game's code for a scene of its own
+ * (src/dev/move_viewer_game.c), which is not part of the game's run. */
+void game_trace_pause(int on);
+
 #endif

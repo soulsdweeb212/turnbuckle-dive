@@ -15,8 +15,8 @@
 // (src/dev/costume_colours.cpp), Extra Characters (src/dev/extra_characters_window.cpp) and the Sound Player
 // (src/dev/sound_player.cpp) and holds how the game boots and the championship settings (a run's length, entrants of
 // any group in the Cruiserweight title); its Debug menu opens this window, the Player Console, the Move List
-// (src/dev/move_list.cpp), the Sound Test and LibUltraShip's Console, Stats and Gfx Debugger. The console also takes
-// the commands pause, step [frames], slowmo [factor] and reset.
+// (src/dev/move_list.cpp), the Move Viewer (src/dev/move_viewer.cpp), the Sound Test and LibUltraShip's Console, Stats
+// and Gfx Debugger. The console also takes the commands pause, step [frames], slowmo [factor] and reset.
 #include "inspector.h"
 
 #include <algorithm>
@@ -55,6 +55,7 @@
 #include "costume_colours.h"
 #include "extra_characters_window.h"
 #include "move_list.h"
+#include "move_viewer.h"
 #include "pad_ports.h"
 #include "screen_copy.h"
 #include "player_console.h"
@@ -491,7 +492,10 @@ void DrawWindowFrame(const td::Matrices& matrices = {}, bool own = true) {
         auto interp = window->GetInterpreterWeak().lock();
         td::Framebuffers framebuffers;
 
-        interp->Run(static_cast<Gfx*>(const_cast<void*>(frame)), matrices);
+        // The Move Viewer's picture is drawn after the game's, into a framebuffer of its own (src/dev/move_viewer.h).
+        const void* run = td::MoveViewerFrame(*interp, frame);
+
+        interp->Run(static_cast<Gfx*>(const_cast<void*>(run)), matrices);
         if (own) {
             // The monitors of the menus and of some entrance sets show the frame before (src/screen_copy.h).
             game_sdk_framebuffers(framebuffers.at);
@@ -593,6 +597,7 @@ extern "C" int dev_inspector_start(void) {
     gLus.window->GetGui()->AddGuiWindow(std::make_shared<LUS::InputEditorWindow>(
         "gInputEditorShown", "Input Editor", gLus.ctx->GetChildren().GetFirst<LUS::ControlDeck>(), gLus.window));
     td::AddMoveListWindow(cvars, gLus.window);
+    td::AddMoveViewerWindow(cvars, gLus.window);
     td::AddPlayerConsoleWindow(cvars, gLus.window);
     td::AddCostumeColoursWindow(cvars, gLus.window);
     td::AddExtraCharactersWindow(cvars, gLus.window);
@@ -608,7 +613,8 @@ extern "C" int dev_inspector_start(void) {
     game_sdk_set_championship_matches(cvars->GetInteger(kChampionshipMatches, 9));
     game_sdk_set_cruiserweight_all_groups(cvars->GetInteger(kCruiserweightAllGroups, 0));
     td::AddDebugMenu(gLus.window,
-                     { "Match Inspector", td::kPlayerConsoleWindow, td::kMoveListWindow, td::kSoundTestWindow },
+                     { "Match Inspector", td::kPlayerConsoleWindow, td::kMoveListWindow, td::kMoveViewerWindow,
+                       td::kSoundTestWindow },
                      { "Input Editor" }, [] { gResetAsked = true; }, DrawSettings,
                      { td::kCostumeColoursWindow, td::kExtraCharactersWindow, td::kSoundPlayerWindow },
                      DrawEnhancements);

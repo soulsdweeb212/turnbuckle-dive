@@ -255,7 +255,10 @@ one whose code is still the machine's draft (m2c's), and the top of the report s
 have no explanation yet: the places where reading the code would teach the most. The report also says when the program
 loaded the menus' code and the match's code into the overlay area. The port's own functions that run with the game's
 are counted but left out: those of its files that are built like the game's (such as `src/extra_characters.c`) and
-the decompilation's helpers in `port.h` (such as `port_be16`).
+the decompilation's helpers in `port.h` (such as `port_be16`). The Move Viewer's work is left out altogether: while
+it runs the game's code for a scene of its own the trace notes nothing (`game_trace_pause`), and its own file,
+`src/dev/move_viewer_game.c`, is compiled without the call, so a run's trace is the same with its window open as
+without it.
 
 `tools/game_trace.py` takes these options before the trace's file:
 

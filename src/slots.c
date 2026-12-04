@@ -13,6 +13,13 @@
  *   a raw value or a cut pointer stops there, instead of being followed.
  * - The table holds at most PORT_SLOT_CAP handles, 0 included. One more stops the program with a message. A match is
  *   expected to use about 1400.
+ * - The Move Viewer runs game code on memory of its own (src/dev/move_viewer_game.c). While it does, it turns on
+ *   port_slots_from_top, and a new address gets its number from the top of the table down instead: PORT_SLOT_CAP - 1,
+ *   then - 2, and so on. Those numbers are kept in an index of their own, which only the viewer's code looks in: it
+ *   finds its own number for an address first, else the game's. The game looks only in its own index, so an address
+ *   the viewer gave a number first gets the game's next number when the game comes to it, and the game's records hold
+ *   the same handles as in a run without the viewer. The two runs of numbers must not meet; if they would, the
+ *   program stops.
  *
  * Two threads use the table: the game's main thread and its render thread both turn addresses into handles, and the
  * render thread reads handles while the main thread adds new ones.
@@ -93,12 +100,22 @@ static void *load_acquire(void **entry) {
 static void *g_slots[PORT_SLOT_CAP];
 /* The highest handle given out so far, which is also how many there are. Changed only under the lock. */
 static uint32_t g_count;
+/* The lowest handle given out from the top (port_slots_from_top), PORT_SLOT_CAP while there is none; the numbers from
+ * it up to PORT_SLOT_CAP - 1 are given out. And whether new numbers come from the top now. Changed only under the
+ * lock. */
+static uint32_t g_top = PORT_SLOT_CAP;
+static int g_from_top;
 
-/* The other direction, address to handle, used only under the lock: a hash table whose buckets each hold a handle (0
- * for an empty bucket), looked up by the handle's address in g_slots. It is kept at most half full, so a lookup finds
- * its bucket or an empty one within a few steps, and doubles when it would be fuller. */
-static uint32_t *g_index;
-static uint32_t g_index_size; /* number of buckets, a power of 2 */
+/* The other direction, address to handle, used only under the lock: hash tables whose buckets each hold a handle (0
+ * for an empty bucket), looked up by the handle's address in g_slots. One holds the game's handles, the other the ones
+ * given out from the top. Each is kept at most half full, so a lookup finds its bucket or an empty one within a few
+ * steps, and doubles when it would be fuller. */
+typedef struct {
+    uint32_t *buckets;
+    uint32_t size; /* number of buckets, a power of 2 */
+} Index;
+static Index g_index;
+static Index g_top_index;
 
 /* Mixes the address's bits so that addresses a few bytes apart land in buckets far apart (the last step of the
  * MurmurHash3 hash function). */
@@ -113,31 +130,31 @@ static uint32_t hash_address(const void *p) {
     return (uint32_t)x;
 }
 
-/* The bucket that holds p's handle, or the empty bucket where it would go. */
-static uint32_t *find_bucket(const void *p) {
-    uint32_t mask = g_index_size - 1;
+/* The bucket of `index` that holds p's handle, or the empty bucket where it would go. */
+static uint32_t *find_bucket(const Index *index, const void *p) {
+    uint32_t mask = index->size - 1;
     uint32_t i = hash_address(p) & mask;
 
-    while (g_index[i] != 0 && g_slots[g_index[i]] != p) {
+    while (index->buckets[i] != 0 && g_slots[index->buckets[i]] != p) {
         i = (i + 1) & mask;
     }
-    return &g_index[i];
+    return &index->buckets[i];
 }
 
-/* Makes the hash table twice as big (1024 buckets the first time) and puts every handle back into it. */
-static void grow_index(void) {
-    uint32_t size = g_index_size != 0 ? g_index_size * 2 : 1024;
-    uint32_t *index = calloc(size, sizeof(*index));
+/* Makes `index` twice as big (1024 buckets the first time) and puts its handles, first to last, back into it. */
+static void grow_index(Index *index, uint32_t first, uint32_t last) {
+    uint32_t size = index->size != 0 ? index->size * 2 : 1024;
+    uint32_t *buckets = calloc(size, sizeof(*buckets));
     uint32_t handle;
 
-    if (index == NULL) {
+    if (buckets == NULL) {
         port_fatal("PTR_TO_SLOT: no memory for a hash table of %u handles", size);
     }
-    free(g_index);
-    g_index = index;
-    g_index_size = size;
-    for (handle = 1; handle <= g_count; handle++) {
-        *find_bucket(g_slots[handle]) = handle;
+    free(index->buckets);
+    index->buckets = buckets;
+    index->size = size;
+    for (handle = first; handle <= last && handle != 0; handle++) {
+        *find_bucket(index, g_slots[handle]) = handle;
     }
 }
 
@@ -149,23 +166,44 @@ uint32_t port_ptr_to_slot(void *p) {
         return 0;
     }
     table_lock();
-    if ((g_count + 1) * 2 > g_index_size) {
-        grow_index();
+    if ((g_count + 1) * 2 > g_index.size) {
+        grow_index(&g_index, 1, g_count);
     }
-    bucket = find_bucket(p);
-    handle = *bucket;
+    if (g_from_top && (PORT_SLOT_CAP - g_top + 1) * 2 > g_top_index.size) {
+        grow_index(&g_top_index, g_top, PORT_SLOT_CAP - 1);
+    }
+    handle = 0;
+    if (g_from_top) {
+        handle = *find_bucket(&g_top_index, p);
+    }
+    bucket = find_bucket(&g_index, p);
     if (handle == 0) {
-        if (g_count + 1 >= PORT_SLOT_CAP) {
+        handle = *bucket;
+    }
+    if (handle == 0) {
+        if (g_count + 1 >= g_top) {
             port_fatal("PTR_TO_SLOT: the handle table is full: all 0x%X handles are in use, none is left for %p",
                        (unsigned)PORT_SLOT_CAP, p);
         }
-        handle = g_count + 1;
+        if (g_from_top) {
+            handle = g_top - 1;
+            g_top = handle;
+            bucket = find_bucket(&g_top_index, p);
+        } else {
+            handle = g_count + 1;
+            g_count = handle;
+        }
         store_release(&g_slots[handle], p);
-        g_count = handle;
         *bucket = handle;
     }
     table_unlock();
     return handle;
+}
+
+void port_slots_from_top(int on) {
+    table_lock();
+    g_from_top = on;
+    table_unlock();
 }
 
 void *port_slot_to_ptr(uint32_t slot) {

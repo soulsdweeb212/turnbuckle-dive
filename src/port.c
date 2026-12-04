@@ -8,6 +8,7 @@
 
 static uint32_t g_res_loaded;
 static void (*g_res_hook)(uint32_t id);
+static int g_res_quiet;
 static int (*g_res_source)(uint32_t id, void *buf, int32_t size);
 
 void port_res_hook(void (*hook)(uint32_t id)) {
@@ -40,10 +41,17 @@ void port_res_loaded(uint32_t id, void *buf, int32_t size) {
         port_fatal("port_res_loaded: resource 0x%X has size %d at %p", id, (int)size, buf);
     }
     res_convert(id, buf, size);
+    if (g_res_quiet) {
+        return; /* the Move Viewer's own load (port_res_quiet) */
+    }
     g_res_loaded++;
     if (g_res_hook != NULL) {
         g_res_hook(id);
     }
+}
+
+void port_res_quiet(int on) {
+    g_res_quiet = on;
 }
 
 void port_res_source(int (*source)(uint32_t id, void *buf, int32_t size)) {
