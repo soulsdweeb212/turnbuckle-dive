@@ -12,6 +12,9 @@ void order_check_value(const void *p, unsigned width);
 /* The n bytes at p are new memory (a heap block): the check forgets what it knew of the bytes there before. */
 void order_check_forget(const void *p, size_t n);
 #define ORDER_CHECK_FORGET(p, n) order_check_forget((p), (n))
+/* The heap memory the check holds for its own records, which it never gives back. The developer match's measure of the
+ * heap (src/dev/dev_memory.c) leaves it out, so that its leak check counts only the program's own memory. */
+size_t order_check_own_bytes(void);
 #else
 #define ORDER_CHECK_VALUE(p, width) ((void)0)
 #define ORDER_CHECK_FORGET(p, n) ((void)0)

@@ -386,7 +386,10 @@ The frames a match may take before it counts as hung grow with its limit (the ga
 
 Every 300 frames the developer match reads how much memory the program holds (`src/dev/dev_memory.c`): the heap, the
 bytes that malloc and new have handed out and not had back (on Linux what the C library says, or AddressSanitizer in
-the asan preset; on Windows the busy blocks of the process's heap), and the program's resident memory. A headless run
+the asan preset; on Windows the busy blocks of the process's heap), and the program's resident memory. In the order
+preset the byte-order check's own records are left out (`order_check_own_bytes`): the check takes a record of 320 KiB
+for each 64 KiB of memory the game first writes to and keeps it to the end, so a second match that writes to new places
+would otherwise look like a leak. A headless run
 adds the heap to its line every 300 frames, and at the end says how long its frames took and how the heap went: one
 minute into the match, when the match has loaded what it starts with, at the end, and at most. In a headless run the
 heap must not hold more than 256 KiB above its value one minute in, or the match fails: memory taken again and again

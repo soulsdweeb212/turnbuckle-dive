@@ -1,5 +1,6 @@
 /* The program's memory (src/dev/dev_memory.h). */
 #include "dev_memory.h"
+#include "order_check.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -86,6 +87,15 @@ void dev_memory_read(DevMemory *out) {
         struct mallinfo2 info = mallinfo2();
 
         out->heap = info.uordblks + info.hblkhd; /* blocks in use in the heap, and those mapped on their own */
+    }
+#endif
+#ifdef TD_ORDER_CHECK
+    {
+        /* The byte-order check's own records grow as the game first writes to more memory, and are never given back:
+         * they are not the program's memory, so the leak check leaves them out. */
+        size_t own = order_check_own_bytes();
+
+        out->heap = out->heap > own ? out->heap - own : 0;
     }
 #endif
     status = fopen("/proc/self/status", "r");

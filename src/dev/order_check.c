@@ -60,6 +60,12 @@ static uintptr_t g_stack_lo, g_stack_hi;
 static uintptr_t g_base; /* where the program is loaded: code addresses are written from here */
 static int g_ready;
 
+static size_t g_own_bytes; /* the heap memory the check's records take (order_check_own_bytes) */
+
+size_t order_check_own_bytes(void) {
+    return g_own_bytes;
+}
+
 static Chunk *chunk_of(uintptr_t a, int make) {
     uintptr_t key = a >> CHUNK_BITS;
     size_t h;
@@ -80,6 +86,7 @@ static Chunk *chunk_of(uintptr_t a, int make) {
                 fprintf(stderr, "order check: out of memory\n");
                 abort();
             }
+            g_own_bytes += sizeof(*c);
             c->key = key;
             g_table[h] = c;
         }
@@ -154,11 +161,13 @@ static void add_report(uint32_t read_site, uint32_t read_width, uint8_t write_sh
         }
     }
     if (g_report_count == g_report_cap) {
+        g_own_bytes -= g_report_cap * sizeof(*g_reports);
         g_report_cap = g_report_cap ? g_report_cap * 2 : 256;
         g_reports = realloc(g_reports, g_report_cap * sizeof(*g_reports));
         if (g_reports == NULL) {
             abort();
         }
+        g_own_bytes += g_report_cap * sizeof(*g_reports);
     }
     g_reports[g_report_count++] = (Report){ read_site, write_site, (uint8_t)read_width, write_shape, 1,
                                             dev_match_frames ? dev_match_frames() : 0, addr };
