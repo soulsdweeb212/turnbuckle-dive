@@ -59,6 +59,21 @@ PORT = {
 # those bytes belong to other variables, on PC they are this guard, one record of zeros (0x3B8, sizeof(Wrestler)).
 GUARD_BEFORE = {"D_800F9D10": 0x3B8}
 
+
+def ref(name: str) -> str:
+    """How the tables of game_vars.c name a variable: one with a guard by its place in the guard's block, so that
+    game_vars.c never declares it. Its debug information then gives it only the type the game's files declare
+    (Wrestler for the wrestlers), which gdb shows (docs/GAME_CODE.md, "Debugging the match"); declared here as bytes as
+    well, it was a matter of chance which of the two gdb took."""
+    if name in GUARD_BEFORE:
+        return f"(td_guard_{name} + {GUARD_BEFORE[name]:#x})"
+    return name
+
+
+def address_of(name: str) -> str:
+    """The address of a variable, for the targets table."""
+    return ref(name) if name in GUARD_BEFORE else f"&{name}"
+
 SECTION_ORDER = ["main.data", "main.bss", "ovl1.data", "ovl1.bss", "ovl2.data", "ovl2.bss"]
 # Each section's N64 address range, its ROM offset (None: zeros) and which overlay it belongs to (0: main). The same
 # values as SECTIONS in the decompilation's tools/port_data.py, which says where they come from.
@@ -180,7 +195,6 @@ def main() -> int:
                 g = GUARD_BEFORE[name]
                 c.append(f"_Alignas(16) uint8_t td_guard_{name}[{g + max(n, 1):#x}];")
                 c.append(f"TD_AT({name}, td_guard_{name}, {g:#x}, {max(n, 1):#x});")
-                c.append(f"extern uint8_t {name}[];")
             else:
                 c.append(f"{static}_Alignas(16) uint8_t {name}[{max(n, 1):#x}];")
             owns[sec].append((name, max(n, 1), swap != "-"))
@@ -191,7 +205,7 @@ def main() -> int:
                 for item in spec.split(","):
                     o4, o8, kind = item.split(".")
                     fields.append(f"    {{ {int(o4, 16):#x}, {int(o8, 16):#x}, '{kind}' }},")
-                fills[sec].append(f'    {{ "{name}", {name}, {addr:#x}, {int(count, 16)}, {int(n64size, 16):#x}, '
+                fills[sec].append(f'    {{ "{name}", {ref(name)}, {addr:#x}, {int(count, 16)}, {int(n64size, 16):#x}, '
                                   f"{int(pcsize, 16):#x}, {first}, {len(fields) - first} }},")
         elif storage == "gfx":
             n = int(size, 16)
@@ -242,7 +256,7 @@ def main() -> int:
     c.append("/* Every object's N64 address and PC address, by N64 address: an address that the ROM holds becomes the PC")
     c.append(" * address of what it names. */")
     c.append(f"const GameVarTarget game_var_targets[{max(len(targets), 1)}] = {{")
-    c += [f"    {{ {a:#x}, {o}, &{n} }}," for a, o, n in sorted(targets)] or ["    { 0, 0, 0 },"]
+    c += [f"    {{ {a:#x}, {o}, {address_of(n)} }}," for a, o, n in sorted(targets)] or ["    { 0, 0, 0 },"]
     c.append("};")
     c.append(f"const uint32_t game_var_target_count = {len(targets)};")
     c.append("")
@@ -257,7 +271,7 @@ def main() -> int:
             c.append("};")
         if owns[s]:
             c.append(f"static const GameVarOwn {c_name(s)}_own[] = {{")
-            c += [f'    {{ "{n}", {n}, {size:#x}, {int(rom)} }},' for n, size, rom in owns[s]]
+            c += [f'    {{ "{n}", {ref(n)}, {size:#x}, {int(rom)} }},' for n, size, rom in owns[s]]
             c.append("};")
         if gfx[s]:
             c.append(f"static const GameVarGfx {c_name(s)}_gfx[] = {{")

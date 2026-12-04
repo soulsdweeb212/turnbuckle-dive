@@ -272,7 +272,10 @@ assumes no more than an array's element type needs, and does not read that file.
 
 One variable with storage of its own gets zeroed bytes before it (`tools/game_vars.py`, `GUARD_BEFORE`): the
 wrestlers, `D_800F9D10`. The game uses -1 for "no wrestler" and reads fields of `D_800F9D10[-1]` where it then does
-not use them; on PC those reads find one record of zeros.
+not use them; on PC those reads find one record of zeros. `game_vars.c` names it in its tables by its place after the
+guard and never declares it, so the debug information gives it only the type the game's files give it, `Wrestler`,
+which gdb shows ("Debugging the match"). Declared there as bytes too, it was a matter of chance which of the two
+types gdb took.
 
 A few names the port provides itself (`tools/game_vars.py`, `PORT`): `osTvType` (1, NTSC), the three framebuffers, and
 the address of the RSP's boot code. Some game files still call functions by an old name, which the N64 link keeps as
