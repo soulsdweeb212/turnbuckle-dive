@@ -5,6 +5,8 @@
 Turnbuckle Dive is a PC port of WCW/nWo Revenge (Nintendo 64), built on
 [LibUltraShip](https://github.com/Kenix3/libultraship) and the matching decompilation of the game.
 
+It was primarily vibe coded, as a test of how to port an N64 game using Claude.
+
 **Status:** playable, but not release ready yet.
 
 ## No game assets included
