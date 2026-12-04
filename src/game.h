@@ -5,7 +5,7 @@
  * The decompilation's include/port.h declares the same functions for the game's side. Port code includes this file
  * instead, because port.h needs the game's own headers. src/game_check.c includes both, so a build with game code
  * stops with an error if the two ever declare a function differently. C, and C++ inside extern "C"
- * (src/dev/move_list.cpp). */
+ * (src/archive_read.cpp). */
 #ifndef TD_GAME_H
 #define TD_GAME_H
 
@@ -148,5 +148,8 @@ extern void *D_8002EEB0[];
 /* And the menu on the screen (an index into the game's menus, D_800E8230), by which the Sound Player sees the screen
  * change (src/game_sdk.h, game_sdk_scene_changed). */
 extern int16_t D_80038A90;
+/* And where each move-table entry's animations start in a profile's animation list (an index into it), which the move
+ * set needs to copy a move's animations into profile 0x1C7's list (src/move_set.h). */
+extern int16_t D_80030570[];
 
 #endif

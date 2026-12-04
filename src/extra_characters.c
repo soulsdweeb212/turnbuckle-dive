@@ -346,8 +346,8 @@ static int name_byte_ok(unsigned char ch) {
     return (ch >= 0x20 && ch <= 0x7E) || (ch >= 0xB1 && ch <= 0xC5);
 }
 
-/* Whether a costume's names fit the record and hold only bytes the game can show (td-alt-wrestler.json can be changed
- * by hand). */
+/* Whether a costume's names fit the record and hold only bytes the game can show (td-extra-characters.json can be
+ * changed by hand). */
 static int costume_ok(const ExtraCostume *k) {
     int i;
 
@@ -729,7 +729,7 @@ void extra_characters_apply(void) {
     if (!loaded()) {
         return;
     }
-    /* The setting as the window gave it, each text checked again (td-alt-wrestler.json can be changed by hand). */
+    /* The setting as the window gave it, each text checked again (td-extra-characters.json can be changed by hand). */
     g_live_enabled = g_staged_enabled;
     memcpy(g_live_places, g_staged_places, sizeof(g_live_places));
     for (c = 0; c < EXTRA_CANDIDATES; c++) {

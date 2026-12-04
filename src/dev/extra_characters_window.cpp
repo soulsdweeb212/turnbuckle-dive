@@ -4,8 +4,9 @@
 // - The settings file (turnbuckle-dive.cfg.json): gExtraCharacters.Enabled, 1 when the places are in use, and
 //   gExtraCharacters.Place1 to Place10, the character id in each place, 0 for none: places 1 to 4 are on nWo Red, 5 to
 //   7 on EWF, 8 to 10 on DAW.
-// - td-alt-wrestler.json, beside it: what the user changed of each character (its name, height and weight, the
-//   wrestler it borrows its moves from, the character whose head it wears) and the costumes the game's Costume Change
+// - td-extra-characters.json, beside it, its "characters" section (src/dev/extra_file.h): what the user changed of
+//   each character (its name, height and weight, the wrestler it borrows its moves from, the character whose head
+//   it wears) and the costumes the game's Costume Change
 //   menu gave it, which the save has no room for (port.h, port_extra_costumes_changed): for each costume its long and
 //   short names and its look, the four values the save keeps of a costume, as hexadecimal digits. A name's byte past ~
 //   (a symbol of the menu's keyboard) is written \xHH, as is a backslash. An entry left out, or a text left empty,
@@ -19,7 +20,6 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <fstream>
 #include <map>
 #include <string>
 #include <utility>
@@ -27,11 +27,12 @@
 #include <imgui.h>
 #include <nlohmann/json.hpp>
 
-#include "ship/core/Context.h"
 #include "ship/config/ConsoleVariable.h"
 #include "ship/window/Window.h"
 #include "ship/window/gui/Gui.h"
 #include "ship/window/gui/GuiWindow.h"
+
+#include "extra_file.h"
 
 extern "C" {
 #include "extra_characters.h"
@@ -43,7 +44,6 @@ namespace td {
 namespace {
 
 constexpr const char* kEnabled = "gExtraCharacters.Enabled";
-constexpr const char* kFile = "td-alt-wrestler.json";
 
 std::string PlaceCvar(int place) {
     return "gExtraCharacters.Place" + std::to_string(place + 1);
@@ -104,7 +104,7 @@ void ReadSettings(const std::shared_ptr<Ship::ConsoleVariable>& cvars, int* enab
     }
 }
 
-// A costume's name as td-alt-wrestler.json writes it: a byte from space to ~ as itself, any other byte and the
+// A costume's name as td-extra-characters.json writes it: a byte from space to ~ as itself, any other byte and the
 // backslash as \xHH.
 std::string EscapeName(const char* name) {
     std::string text;
@@ -158,19 +158,17 @@ std::string ShowName(const char* name) {
     return text;
 }
 
-// td-alt-wrestler.json into the characters' data.
+// The file's "characters" section into the characters' data.
 void LoadFile() {
-    std::string path = Ship::Context::GetPathRelativeToAppDirectory(kFile);
-    std::ifstream in(path);
+    std::string problem;
+    nlohmann::json file = ExtraFileRead(&problem);
 
-    if (!in) {
+    if (!problem.empty() || (file.contains("characters") && !file["characters"].is_object())) {
+        std::printf("extra characters: %s; every character keeps its defaults\n",
+                    problem.empty() ? "its \"characters\" are not as the port writes them" : problem.c_str());
         return;
     }
-    nlohmann::json file = nlohmann::json::parse(in, nullptr, false);
-
-    if (file.is_discarded() || !file.is_object() || !file.contains("characters") || !file["characters"].is_object()) {
-        std::printf("extra characters: %s is not one the port wrote; every character keeps its defaults\n",
-                    path.c_str());
+    if (!file.contains("characters")) {
         return;
     }
     for (auto& [key, value] : file["characters"].items()) {
@@ -222,7 +220,7 @@ void LoadFile() {
             }
             if (!ok) {
                 std::printf("extra characters: the costumes of %s in %s are not as the port writes them; it keeps "
-                            "the game's\n", key.c_str(), path.c_str());
+                            "the game's\n", key.c_str(), ExtraFilePath().c_str());
             }
             c.has_costumes = ok ? 1 : 0;
         }
@@ -230,8 +228,8 @@ void LoadFile() {
     }
 }
 
-// The characters' data into td-alt-wrestler.json: those the user changed, or whose costumes the game changed. Written
-// whole to a file beside it first, which then takes its place, so a program that stops halfway leaves the old one.
+// The characters' data into the file's "characters" section: those the user changed, or whose costumes the game
+// changed (ExtraFileWrite keeps the file's other sections).
 void SaveFile() {
     nlohmann::json characters = nlohmann::json::object();
 
@@ -270,22 +268,7 @@ void SaveFile() {
         }
         characters[Hex(id)] = entry;
     }
-    std::string path = Ship::Context::GetPathRelativeToAppDirectory(kFile);
-    std::string temporary = path + ".new";
-    {
-        std::ofstream out(temporary, std::ios::trunc);
-
-        if (!out) {
-            std::printf("extra characters: cannot write %s\n", temporary.c_str());
-            return;
-        }
-        nlohmann::json file = { { "characters", characters } };
-        out << file.dump(2) << "\n";
-    }
-    std::remove(path.c_str());
-    if (std::rename(temporary.c_str(), path.c_str()) != 0) {
-        std::printf("extra characters: cannot write %s\n", path.c_str());
-    }
+    ExtraFileWrite("characters", characters);
 }
 
 // Only the characters the game's font has, space to ~.

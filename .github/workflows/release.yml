@@ -289,7 +289,8 @@ jobs:
           controller 1, with the keyboard); a pad that can rumble gives its controller a Rumble Pak. F1, Settings, Input
           Editor changes the buttons.
 
-          F1 shows the developer menu (Debug: Match Inspector, Player Console, Move List, Sound Player and more).
+          F1 shows the menu bar (Debug: Match Inspector, Player Console, Move Viewer and more; Enhancements: Extra
+          Characters, Profile Move Editor, Sound Player and more).
 
           Built from turnbuckle-dive ${GITHUB_SHA::7} and the decompilation's port-groundwork ${DECOMP}.
           EOF

@@ -1,0 +1,334 @@
+/* Tests of the move set (src/move_set.h), with made-up profiles instead of the ROM's, read through move_set_reader.
+ *
+ * Profile 0x1C7 (the one the set changes) has holds in hold entries 0 to 9: its entries 0x003, 0x012, 0x017 and 0x021
+ * lead into holds 0, 3, 4 and 9, and the others are filled but named by no move. Profile 0x12B's 0x012 and 0x017 lead
+ * into its hold 4, and the reversal 0x013 into its hold 5. It checks, through port_res_loaded as the game's loader
+ * calls it:
+ * - with no change, 0x1C7's tables load as they are;
+ * - giving 0x012 the move of 0x12B copies 0x012 to 0x016 and their animations; hold 4 of 0x12B goes into hold entry 3
+ *   (0x1C7's 0x012 no longer uses it, and 0x017 still uses 4), hold 5 into entry 10 (the first free one, as 5 to 8 are
+ *   kept), and 0x012 and 0x013 name those entries;
+ * - giving 0x017 the move of 0x12B too: both lead into the one copy of hold 4, now in entry 4;
+ * - putting each one back gives back 0x1C7's own tables;
+ * - what cannot be given is refused and changes nothing: a combo profile's strong B grapple, a manager's move, an entry
+ *   with no move, an entry that comes with another one's move, a hold, 0x1C7's own move, a number that is no profile,
+ *   and a move whose hold finds no free hold entry;
+ * - a set read from a file (move_set_add) leaves out what cannot be given and makes the rest;
+ * - what the editor is shown: the move ids of a profile's entries, and which moves can be offered;
+ * - with nothing to read (the game not running from its archive), no move can be given.
+ * It prints "FAIL" and a reason for each check that does not hold, and ends with exit code 1 when one did not. */
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "game.h"
+#include "move_set.h"
+
+#define ENTRIES 279
+#define WORDS (ENTRIES * 6)
+#define VALUES 763
+#define HOLD 0x0EF
+#define HOLDS 33
+
+#define TARGET 0x1C7
+#define SOURCE 0x12B  /* a wrestler */
+#define COMBO 0x158   /* a wrestler whose B grapples make a combo */
+#define MANAGER 0x131 /* no grapples */
+#define SOURCE2 0x134 /* another wrestler */
+
+typedef struct {
+    uint16_t id;
+    uint64_t bits;
+    uint32_t words[WORDS];
+    uint16_t list[VALUES];
+} Fake;
+
+static Fake g_fakes[5];
+static int16_t g_first[ENTRIES];
+static int g_failures;
+
+static void check(int ok, const char *what) {
+    if (!ok) {
+        printf("FAIL: %s\n", what);
+        g_failures++;
+    }
+}
+
+/* Entry e of f filled with words that say whose they are; `hold` >= 0: it leads into that hold. */
+static void fill(Fake *f, int e, int hold) {
+    uint32_t *w = f->words + e * 6;
+
+    w[0] = (uint32_t)f->id << 16 | (uint32_t)e;
+    w[1] = 0x01010101u ^ (uint32_t)e;
+    w[2] = (hold >= 0 ? (uint32_t)hold << 26 : 0u) | (uint32_t)e;
+    w[3] = 0;
+    w[4] = hold >= 0 ? 0x400u << 6 : 0u; /* flags 0x400: a hold follows */
+    w[5] = (uint32_t)(e + 1) << 5;
+}
+
+static void make(Fake *f, uint16_t id, uint64_t bits) {
+    int i;
+
+    memset(f, 0, sizeof *f);
+    f->id = id;
+    f->bits = bits;
+    for (i = 0; i < HOLD; i++) {
+        fill(f, i, -1);
+    }
+    for (i = 0x110; i < ENTRIES; i++) {
+        fill(f, i, -1);
+    }
+    for (i = 0; i < VALUES; i++) {
+        f->list[i] = (uint16_t)((id & 0x3Fu) << 10 | (unsigned)i);
+    }
+}
+
+static const Fake *fake(uint32_t profile) {
+    size_t i;
+
+    for (i = 0; i < sizeof g_fakes / sizeof g_fakes[0]; i++) {
+        if (g_fakes[i].id == profile) {
+            return &g_fakes[i];
+        }
+    }
+    return NULL;
+}
+
+static void put_be(uint8_t *p, uint64_t v, int bytes) {
+    int i;
+
+    for (i = 0; i < bytes; i++) {
+        p[i] = (uint8_t)(v >> (8 * (bytes - 1 - i)));
+    }
+}
+
+/* Resource `id` of a made-up profile, in the N64's byte order, as the game's archive gives it. */
+static void resource(uint32_t id, uint8_t *buf, int32_t size) {
+    const Fake *f = fake(id - (id - 0x12Bu) % 3);
+    int i;
+
+    memset(buf, 0, (size_t)size);
+    switch ((id - 0x12Bu) % 3) {
+    case 0:
+        put_be(buf + 0x38, f->bits, 8);
+        break;
+    case 1:
+        for (i = 0; i < WORDS; i++) {
+            put_be(buf + i * 4, f->words[i], 4);
+        }
+        break;
+    default:
+        for (i = 0; i < VALUES; i++) {
+            put_be(buf + i * 2, f->list[i], 2);
+        }
+        break;
+    }
+}
+
+static int32_t read_none(uint32_t id, void *buf, int32_t size) {
+    (void)id;
+    (void)buf;
+    (void)size;
+    return 0;
+}
+
+static int32_t read_fake(uint32_t id, void *buf, int32_t size) {
+    int32_t want;
+
+    if (id < 0x12B || fake(id - (id - 0x12Bu) % 3) == NULL) {
+        return 0;
+    }
+    want = (id - 0x12Bu) % 3 == 0 ? 0x40 : (id - 0x12Bu) % 3 == 1 ? WORDS * 4 : VALUES * 2;
+    if (size != want) {
+        printf("FAIL: resource 0x%X asked for with %d bytes, not %d\n", id, (int)size, (int)want);
+        g_failures++;
+        return 0;
+    }
+    resource(id, buf, size);
+    return 1;
+}
+
+/* What the game gets when it loads 0x1C7's table and list: through port_res_loaded, as its loader calls it. */
+static void load(uint32_t words[WORDS], uint16_t list[VALUES]) {
+    static uint8_t table[WORDS * 4];
+    static uint8_t values[VALUES * 2];
+
+    resource(TARGET + 1, table, sizeof table);
+    port_res_loaded(TARGET + 1, table, sizeof table);
+    memcpy(words, table, sizeof table);
+    resource(TARGET + 2, values, sizeof values);
+    port_res_loaded(TARGET + 2, values, sizeof values);
+    memcpy(list, values, sizeof values);
+}
+
+static int hold_of(const uint32_t *words, int e) {
+    return (int)(words[e * 6 + 2] >> 26);
+}
+
+/* Whether entry `to` of the loaded table is entry `from` of `f` (its link to a hold aside), animations included. */
+static int same_entry(const uint32_t *words, const uint16_t *list, int to, const Fake *f, int from) {
+    int i;
+    int a = g_first[to], b = to + 1 < ENTRIES ? g_first[to + 1] : VALUES;
+    int c = g_first[from];
+
+    for (i = 0; i < 6; i++) {
+        uint32_t mask = i == 2 ? 0x03FFFFFFu : 0xFFFFFFFFu;
+
+        if ((words[to * 6 + i] & mask) != (f->words[from * 6 + i] & mask)) {
+            return 0;
+        }
+    }
+    for (i = a; i < b; i++) {
+        if (list[i] != f->list[c + i - a]) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static int same_as(const uint32_t *words, const uint16_t *list, const Fake *f) {
+    return memcmp(words, f->words, sizeof f->words) == 0 && memcmp(list, f->list, sizeof f->list) == 0;
+}
+
+static int origin_is(int entry, uint16_t from, int src_entry, int lead) {
+    MoveSetOrigin o;
+    int copied = move_set_origin(entry, &o);
+
+    return from == 0 ? !copied : copied && o.from == from && o.entry == src_entry && o.lead == lead;
+}
+
+int main(void) {
+    static uint32_t words[WORDS];
+    static uint16_t list[VALUES];
+    Fake *target = &g_fakes[0];
+    Fake *source = &g_fakes[1];
+    uint32_t changes;
+    uint16_t move = 0;
+    int e, n, h;
+
+    /* Two values an entry, eight a hold, one after the holds: 749 of a list's 763. */
+    for (e = 0, n = 0; e < ENTRIES; e++) {
+        g_first[e] = (int16_t)n;
+        n += e < HOLD ? 2 : e < HOLD + HOLDS ? 8 : 1;
+    }
+    make(target, TARGET, 0);
+    for (h = 0; h < 10; h++) {
+        fill(target, HOLD + h, -1);
+    }
+    fill(target, 0x003, 0);
+    fill(target, 0x012, 3);
+    fill(target, 0x017, 4);
+    fill(target, 0x021, 9);
+    make(source, SOURCE, 0);
+    for (h = 0; h < 21; h++) {
+        fill(source, HOLD + h, -1);
+    }
+    fill(source, 0x012, 4);
+    fill(source, 0x017, 4);
+    fill(source, 0x013, 5);
+    memset(source->words + 0x0BB * 6, 0, 6 * sizeof(uint32_t)); /* no move in 0x0BB */
+    make(&g_fakes[2], COMBO, 0x1);
+    make(&g_fakes[3], MANAGER, 0x20000000000ull);
+    make(&g_fakes[4], SOURCE2, 0);
+    fill(&g_fakes[4], HOLD, -1);
+    fill(&g_fakes[4], 0x003, 0);
+    move_set_reader(read_fake);
+    move_set_start(g_first);
+
+    check(move_set_readable(), "the made-up profiles can be read");
+    check(move_set_move_id(SOURCE, 0x012, &move) && move == 0x013, "0x12B's entry 0x012 holds move 0x013");
+    check(!move_set_move_id(SOURCE, 0x0BB, &move), "0x12B's entry 0x0BB holds no move");
+    check(!move_set_move_id(0x12E, 0x012, &move), "a profile that cannot be read holds no move");
+    check(move_set_check(0x012, SOURCE) == NULL, "0x12B's 0x012 is offered");
+    check(move_set_check(0x021, COMBO) != NULL && move_set_check(0x026, MANAGER) != NULL &&
+              move_set_check(0x0BB, SOURCE) != NULL && move_set_check(0x013, SOURCE) != NULL &&
+              move_set_check(0x012, TARGET) != NULL && move_set_check(0x012, 0x12E) != NULL,
+          "what cannot be given is not offered");
+
+    load(words, list);
+    check(same_as(words, list, target), "with no change, 0x1C7's tables load as they are");
+
+    changes = move_set_changes();
+    check(move_set_put(0x012, SOURCE) == NULL, "0x012 can be given 0x12B's move");
+    check(move_set_changes() != changes, "a change is counted");
+    load(words, list);
+    for (e = 0x012; e <= 0x016; e++) {
+        check(same_entry(words, list, e, source, e), "0x012 to 0x016 are 0x12B's");
+        check(origin_is(e, SOURCE, e, 0x012), "0x012 to 0x016 come from 0x12B's 0x012");
+    }
+    check(hold_of(words, 0x012) == 3, "0x012 leads into hold entry 3, which 0x1C7's 0x012 alone used");
+    check(hold_of(words, 0x013) == 10, "0x013 leads into hold entry 10, the first that 0x1C7 does not keep");
+    check(same_entry(words, list, HOLD + 3, source, HOLD + 4), "hold entry 3 is 0x12B's hold 4");
+    check(same_entry(words, list, HOLD + 10, source, HOLD + 5), "hold entry 10 is 0x12B's hold 5");
+    check(origin_is(HOLD + 3, SOURCE, HOLD + 4, 0x012) && origin_is(HOLD + 10, SOURCE, HOLD + 5, 0x012),
+          "the two holds come with 0x012");
+    check(same_entry(words, list, 0x017, target, 0x017) && hold_of(words, 0x017) == 4,
+          "0x017 is 0x1C7's own, with its own hold");
+    check(same_entry(words, list, HOLD + 4, target, HOLD + 4) && same_entry(words, list, HOLD + 5, target, HOLD + 5),
+          "hold entries 4 and 5 are 0x1C7's own");
+    check(origin_is(0x011, 0, 0, 0) && origin_is(0x017, 0, 0, 0), "the other entries are 0x1C7's own");
+    check(move_set_from(0x012) == SOURCE && move_set_count() == 1, "the set has one change, 0x012 from 0x12B");
+
+    check(move_set_put(0x017, SOURCE) == NULL, "0x017 can be given 0x12B's move as well");
+    load(words, list);
+    check(hold_of(words, 0x012) == 4 && hold_of(words, 0x017) == 4, "0x012 and 0x017 lead into one copy of hold 4");
+    check(hold_of(words, 0x013) == 3, "0x013's hold goes into entry 3, freed by 0x017");
+    check(same_entry(words, list, HOLD + 4, source, HOLD + 4) && same_entry(words, list, HOLD + 3, source, HOLD + 5),
+          "hold entries 4 and 3 are 0x12B's holds 4 and 5");
+    check(same_entry(words, list, HOLD + 10, target, HOLD + 10), "hold entry 10 is 0x1C7's own again");
+
+    check(move_set_put(0x012, 0) == NULL, "0x012 can have its own move back");
+    load(words, list);
+    check(same_entry(words, list, 0x012, target, 0x012) && hold_of(words, 0x012) == 3, "0x012 is 0x1C7's own again");
+    check(hold_of(words, 0x017) == 4 && same_entry(words, list, HOLD + 4, source, HOLD + 4),
+          "0x017 still leads into 0x12B's hold 4");
+    check(move_set_put(0x017, 0) == NULL && move_set_count() == 0, "0x017 can have its own move back");
+    load(words, list);
+    check(same_as(words, list, target), "with every move put back, 0x1C7's tables load as they are");
+
+    check(move_set_put(0x021, COMBO) != NULL, "a combo profile's strong B grapple is refused");
+    check(move_set_put(0x026, MANAGER) != NULL, "a manager's move is refused");
+    check(move_set_put(0x0BB, SOURCE) != NULL, "an entry with no move is refused");
+    check(move_set_put(0x013, SOURCE) != NULL, "a reversal on its own is refused");
+    check(move_set_put(0x030, SOURCE) != NULL, "a combo's entry is refused");
+    check(move_set_put(HOLD + 2, SOURCE) != NULL, "a hold on its own is refused");
+    check(move_set_put(0x012, TARGET) != NULL, "0x1C7's own move as a source is refused");
+    check(move_set_put(0x012, 0x12C) != NULL, "a number that is no profile is refused");
+    check(move_set_count() == 0, "a refused move changes nothing");
+    check(move_set_put(0x003, COMBO) == NULL && move_set_put(0x003, 0) == NULL,
+          "a combo profile's other grapples can be given");
+
+    /* No hold entry left: every hold entry of 0x1C7 is filled, and its hold 0 is used by 0x008 as well as 0x003. */
+    for (h = 0; h < HOLDS; h++) {
+        fill(target, HOLD + h, -1);
+    }
+    fill(target, 0x008, 0);
+    check(move_set_put(0x003, SOURCE2) != NULL && move_set_count() == 0,
+          "a move whose hold finds no free hold entry is refused");
+    fill(target, 0x008, -1);
+    check(move_set_put(0x003, SOURCE2) == NULL, "with 0x003 alone using hold 0, its hold goes there");
+    load(words, list);
+    check(hold_of(words, 0x003) == 0 && same_entry(words, list, HOLD, &g_fakes[4], HOLD), "hold entry 0 is 0x134's");
+    move_set_clear();
+
+    /* A set read from a file: what cannot be given is left out. */
+    move_set_add(0x021, COMBO);
+    move_set_add(0x093, SOURCE);
+    load(words, list);
+    check(move_set_count() == 2, "both changes read from the file are kept in the set");
+    check(move_set_problem(0x021) != NULL && origin_is(0x021, 0, 0, 0), "the combo's grapple is left out");
+    check(move_set_problem(0x093) == NULL && same_entry(words, list, 0x093, source, 0x093) &&
+              origin_is(0x093, SOURCE, 0x093, 0x093),
+          "the strike is given");
+    move_set_clear();
+    load(words, list);
+    check(same_as(words, list, target), "after clearing, 0x1C7's tables load as they are");
+
+    move_set_reader(read_none);
+    check(!move_set_readable() && move_set_put(0x012, SOURCE) != NULL && move_set_count() == 0,
+          "with nothing to read, no move can be given");
+
+    printf("%s\n", g_failures == 0 ? "move set: all checks passed" : "move set: some checks failed");
+    return g_failures == 0 ? 0 : 1;
+}

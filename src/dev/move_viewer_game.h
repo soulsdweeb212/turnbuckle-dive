@@ -61,7 +61,8 @@ const char *move_viewer_unavailable(void);
  * own colour image, clears the picture to black and draws; the window runs it inside a framebuffer of its own. */
 const void *move_viewer_draw(const MoveViewerScene *scene, uint32_t *count);
 
-/* Loads profile `profile`'s move table and animation list for the two functions below. 1 when they are there. */
+/* Loads profile `profile`'s move table and animation list for the two functions below, and profile 0x1C7's again
+ * whenever the Profile Move Editor has changed its moves since (src/move_set.h). 1 when they are there. */
 int move_viewer_load_profile(uint16_t profile);
 /* Whether entry `entry` of the loaded move table holds a move (its six words are not all zero). */
 int move_viewer_entry_filled(int entry);
@@ -69,12 +70,13 @@ int move_viewer_entry_filled(int entry);
  * holds no move. */
 int move_viewer_entry_words(int entry, uint32_t words[6]);
 
-#define MOVE_VIEWER_PROFILES ((MOVE_VIEWER_LAST_PROFILE - MOVE_VIEWER_FIRST_PROFILE) / 3 + 1) /* 75 */
+#define MOVE_VIEWER_PROFILES ((MOVE_VIEWER_LAST_PROFILE - MOVE_VIEWER_FIRST_PROFILE) / 3 + 1) /* 76 */
 #define MOVE_VIEWER_NO_MOVE 0xFFFF
 /* The move id of every entry of every profile (the game's own number for a move, the entry's nameId, the same for a
  * move whichever profile has it): [p][entry] for profile MOVE_VIEWER_FIRST_PROFILE + 3 * p, MOVE_VIEWER_NO_MOVE for an
- * entry that holds no move. Read once, the first time it is asked for (75 move tables, through the game's loader in
- * the viewer's memory); NULL while the scene cannot be made. */
+ * entry that holds no move. Read once, the first time it is asked for (76 move tables, through the game's loader in
+ * the viewer's memory), and profile 0x1C7's row again whenever the Profile Move Editor changes its moves
+ * (src/move_set.h); NULL while the scene cannot be made. */
 const uint16_t (*move_viewer_move_ids(void))[MOVE_VIEWER_SLOTS];
 
 /* The animations the game plays for entry `entry` of the loaded profile, in order: up to max ids into ids; returns

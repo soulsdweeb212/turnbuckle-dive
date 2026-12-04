@@ -19,7 +19,7 @@
  * stays its own.
  *
  * src/extra_characters.c does the work in the game's tables; the window (src/dev/extra_characters_window.cpp) keeps
- * the choices in the settings file and the characters' own data (names, moves, costumes) in td-alt-wrestler.json.
+ * the choices in the settings file and the characters' own data (names, moves, costumes) in td-extra-characters.json.
  * Changes take effect at extra_characters_apply, which the window calls when no match runs. C and C++. */
 #ifndef TD_EXTRA_CHARACTERS_H
 #define TD_EXTRA_CHARACTERS_H

@@ -1,7 +1,7 @@
-// The fields of a move-table entry, shared by the Move List (src/dev/move_list.cpp) and the Move Viewer
-// (src/dev/move_viewer.cpp). An entry is six 32-bit words; when a wrestler starts the move, the game unpacks it into
-// the wrestler's WrMove (func_800A7C40 and unpackMoveRecord, in the decompilation). Names and order are WrMove's
-// (include/wrestler.h in the decompilation); a meaning is given only where the decompilation has shown it.
+// The fields of a move-table entry, for the Move Viewer (src/dev/move_viewer.cpp). An entry is six 32-bit words;
+// when a wrestler starts the move, the game unpacks it into the wrestler's WrMove (func_800A7C40 and
+// unpackMoveRecord, in the decompilation). Names and order are WrMove's (include/wrestler.h in the decompilation);
+// a meaning is given only where the decompilation has shown it.
 #ifndef TD_MOVE_FIELDS_H
 #define TD_MOVE_FIELDS_H
 

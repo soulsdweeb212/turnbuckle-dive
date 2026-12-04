@@ -1,4 +1,4 @@
-// The Move Viewer's move information (src/dev/move_info.h).
+// The move information (src/dev/move_info.h).
 //
 // td-move-info.json, beside the settings file, holds only the user's own text:
 //
@@ -33,7 +33,7 @@ std::map<uint16_t, MoveInfo> gMoves;
 nlohmann::json gFile = nlohmann::json::object(); // the whole file as read, with keys the viewer does not write
 std::string gProblem;
 bool gRead = false;
-unsigned gReads = 0;
+unsigned gChanges = 0;
 bool gExists = false;
 std::filesystem::file_time_type gStamp; // when the file was last changed, as read
 std::chrono::steady_clock::time_point gLooked;
@@ -63,7 +63,7 @@ void Read() {
     std::error_code error;
     auto stamp = std::filesystem::last_write_time(path, error);
 
-    gReads++;
+    gChanges++;
     gMoves.clear();
     gProblem.clear();
     gFile = nlohmann::json::object();
@@ -162,8 +162,8 @@ void MoveInfoRead() {
     Read();
 }
 
-unsigned MoveInfoReads() {
-    return gReads;
+unsigned MoveInfoChanges() {
+    return gChanges;
 }
 
 const MoveInfo* FindMoveInfo(uint16_t move) {
@@ -212,6 +212,7 @@ bool SetMoveInfo(uint16_t move, const MoveInfo& info) {
         moves[key] = entry;
         gMoves[move] = info;
     }
+    gChanges++;
     return Write();
 }
 

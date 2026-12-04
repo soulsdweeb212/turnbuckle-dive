@@ -202,13 +202,15 @@ endif()
 
 # Our port code, linked into the program and the tests. Besides the ROM check, it holds what the game's C calls in the
 # port: port.h's functions (src/port.c, the handle table in src/slots.c, port_rom_read in src/rom.c, and the game's heap
-# on PC in src/game_heap.c). All of it is built even without game code, so CI compiles it with both of its compilers.
+# on PC in src/game_heap.c), with the move set that port_res_loaded applies (src/move_set.c). All of it is built even
+# without game code, so CI compiles it with both of its compilers.
 add_library(td_core STATIC
     src/rom.c
     src/sha1.c
     src/port.c
     src/slots.c
     src/res_convert.c
+    src/move_set.c
     src/game_heap.c
     src/audio/music.c
     src/audio/sound.c
@@ -506,6 +508,12 @@ if(BUILD_TESTING)
     td_strict(test_music)
     add_test(NAME music COMMAND test_music)
     set_tests_properties(music PROPERTIES SKIP_RETURN_CODE 77)
+    # The move set that port_res_loaded gives profile 0x1C7 (src/move_set.h), with made-up profiles instead of the ROM's
+    # (tests/test_move_set.c says what it checks).
+    add_executable(test_move_set tests/test_move_set.c)
+    target_link_libraries(test_move_set PRIVATE td_core)
+    td_strict(test_move_set)
+    add_test(NAME move_set COMMAND test_move_set)
     add_executable(test_slots tests/test_slots.c)
     target_link_libraries(test_slots PRIVATE td_core)
     td_strict(test_slots)
@@ -817,13 +825,22 @@ if(TD_BUILD_HELLO)
     add_test(NAME move_info COMMAND test_move_info)
     set_tests_properties(move_info PROPERTIES ENVIRONMENT "SHIP_HOME=${CMAKE_CURRENT_BINARY_DIR}/move_info_home")
 
+    # td-extra-characters.json (src/dev/extra_file.h), the Extra Characters window's and the Profile Move Editor's
+    # file, written in a folder of the test's own (SHIP_HOME) (tests/extra_file/main.cpp says what it checks).
+    add_executable(test_extra_file tests/extra_file/main.cpp src/dev/extra_file.cpp)
+    target_link_libraries(test_extra_file PRIVATE td_window)
+    td_strict(test_extra_file)
+    file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/extra_file_home)
+    add_test(NAME extra_file COMMAND test_extra_file)
+    set_tests_properties(extra_file PROPERTIES ENVIRONMENT "SHIP_HOME=${CMAKE_CURRENT_BINARY_DIR}/extra_file_home")
+
     if(TARGET td_game_all)
         # The developer match's window, the Match Inspector (src/dev/inspector.cpp): turnbuckle-dive --dev-match opens
         # it unless --headless is given, and the splash screen before the developer boot (src/splash.cpp). They need
         # LibUltraShip, so they come with td_window.
-        target_sources(turnbuckle-dive PRIVATE src/dev/inspector.cpp src/dev/move_list.cpp src/dev/move_viewer.cpp
+        target_sources(turnbuckle-dive PRIVATE src/dev/inspector.cpp src/dev/move_viewer.cpp
             src/dev/move_info.cpp src/dev/player_console.cpp src/dev/costume_colours.cpp
-            src/dev/extra_characters_window.cpp
+            src/dev/extra_characters_window.cpp src/dev/extra_file.cpp src/dev/profile_move_editor.cpp
             src/dev/sound_test.cpp src/dev/sound_player.cpp src/audio/sound_output.cpp src/splash.cpp)
         target_link_libraries(turnbuckle-dive PRIVATE td_window)
         target_compile_definitions(turnbuckle-dive PRIVATE TD_INSPECTOR)

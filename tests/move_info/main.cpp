@@ -1,10 +1,11 @@
-// Checks the Move Viewer's file of move information, td-move-info.json (src/dev/move_info.h), in the folder SHIP_HOME
-// names (the test sets it to one of its own), so no window is needed:
+// Checks the file of move information of the Move Viewer and the Profile Move Editor, td-move-info.json
+// (src/dev/move_info.h), in the folder SHIP_HOME names (the test sets it to one of its own), so no window is needed:
 // - with no file there are no names, and the first name given writes the file;
 // - a file changed by hand is read whole, the keys the viewer does not write are kept when it writes, and a move whose
 //   key is spelled another way ("0x03a6") is written back under the viewer's spelling, its own keys kept;
 // - a move left with nothing in it is taken out of the file;
-// - a broken file gives no names and is never written over.
+// - a broken file gives no names and is never written over;
+// - a name given counts as a change (MoveInfoChanges), so that the other window takes its copy again.
 // Prints what failed and ends with code 1; ends with 0 when all is right.
 #include <cstdio>
 #include <fstream>
@@ -51,7 +52,9 @@ int main() {
     Expect(td::MoveInfoProblem().empty(), "no file is no problem");
     Expect(td::FindMoveInfo(0x123) == nullptr, "no file, no names");
 
+    unsigned changes = td::MoveInfoChanges();
     Expect(td::SetMoveInfo(0x123, { "First name", "Some notes" }), "the first name writes the file");
+    Expect(td::MoveInfoChanges() != changes, "a name given is a change that the other window sees");
     nlohmann::json file = Parsed();
     Expect(!file.is_discarded() && file["moves"]["0x123"]["name"] == "First name" &&
                file["moves"]["0x123"]["notes"] == "Some notes",

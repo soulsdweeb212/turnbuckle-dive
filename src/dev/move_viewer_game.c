@@ -41,6 +41,7 @@
 
 #include "game.h"
 #include "game_vars.h"
+#include "move_set.h"
 #include "move_viewer_game.h"
 #ifdef TD_GAME_TRACE
 #include "game_trace.h"
@@ -878,6 +879,7 @@ static int32_t sTableSize;
 static s16 *sList16;      /* the loaded animation list */
 static int32_t sList16Size;
 static uint16_t sProfile;
+static uint32_t sProfileChanges; /* move_set_changes() when sProfile's tables were loaded */
 
 /* Loads resource id into a buffer of the viewer's (malloc), inside the viewer's copy of main's variables. */
 static uint8_t *load(uint32_t id, int32_t *size) {
@@ -899,7 +901,8 @@ int move_viewer_load_profile(uint16_t profile) {
         (profile - MOVE_VIEWER_FIRST_PROFILE) % 3 != 0) {
         return 0;
     }
-    if (profile == sProfile && sTable != NULL) {
+    if (profile == sProfile && sTable != NULL &&
+        (profile != MOVE_SET_PROFILE || sProfileChanges == move_set_changes())) {
         return 1;
     }
     if (!sMade && !make_world()) {
@@ -914,6 +917,7 @@ int move_viewer_load_profile(uint16_t profile) {
     leave();
     check_after();
     sProfile = profile;
+    sProfileChanges = move_set_changes();
     return 1;
 }
 
@@ -940,37 +944,46 @@ int move_viewer_entry_words(int entry, uint32_t words[6]) {
 }
 
 static uint16_t (*sMoveIds)[MOVE_VIEWER_SLOTS];
+static uint32_t sMoveIdsChanges; /* move_set_changes() when 0x1C7's row was read */
+
+/* Reads row p of sMoveIds: the move ids of profile MOVE_VIEWER_FIRST_PROFILE + 3 * p. */
+static void read_move_ids(int p) {
+    int32_t size;
+    uint32_t *words;
+    int e;
+
+    check_before();
+    enter();
+    words = (uint32_t *)load(MOVE_VIEWER_FIRST_PROFILE + 3u * (uint32_t)p + 1u, &size);
+    leave();
+    check_after();
+    for (e = 0; e < MOVE_VIEWER_SLOTS; e++) {
+        const uint32_t *w = words + e * 6;
+        int any = (e + 1) * 0x18 <= size && (w[0] | w[1] | w[2] | w[3] | w[4] | w[5]) != 0;
+
+        sMoveIds[p][e] = any ? (uint16_t)((w[5] >> 5) & 0xFFF) : MOVE_VIEWER_NO_MOVE;
+    }
+    free(words);
+}
 
 const uint16_t (*move_viewer_move_ids(void))[MOVE_VIEWER_SLOTS] {
     int p;
-    int e;
 
-    if (sMoveIds != NULL) {
-        return (const uint16_t (*)[MOVE_VIEWER_SLOTS])sMoveIds;
-    }
-    if (!sMade && !make_world()) {
-        return NULL;
-    }
-    sMoveIds = malloc(sizeof(uint16_t) * MOVE_VIEWER_PROFILES * MOVE_VIEWER_SLOTS);
     if (sMoveIds == NULL) {
-        port_fatal("Move Viewer: no memory for the move ids");
-    }
-    for (p = 0; p < MOVE_VIEWER_PROFILES; p++) {
-        int32_t size;
-        uint32_t *words;
-
-        check_before();
-        enter();
-        words = (uint32_t *)load(MOVE_VIEWER_FIRST_PROFILE + 3u * (uint32_t)p + 1u, &size);
-        leave();
-        check_after();
-        for (e = 0; e < MOVE_VIEWER_SLOTS; e++) {
-            const uint32_t *w = words + e * 6;
-            int any = (e + 1) * 0x18 <= size && (w[0] | w[1] | w[2] | w[3] | w[4] | w[5]) != 0;
-
-            sMoveIds[p][e] = any ? (uint16_t)((w[5] >> 5) & 0xFFF) : MOVE_VIEWER_NO_MOVE;
+        if (!sMade && !make_world()) {
+            return NULL;
         }
-        free(words);
+        sMoveIds = malloc(sizeof(uint16_t) * MOVE_VIEWER_PROFILES * MOVE_VIEWER_SLOTS);
+        if (sMoveIds == NULL) {
+            port_fatal("Move Viewer: no memory for the move ids");
+        }
+        for (p = 0; p < MOVE_VIEWER_PROFILES; p++) {
+            read_move_ids(p);
+        }
+        sMoveIdsChanges = move_set_changes();
+    } else if (sMoveIdsChanges != move_set_changes()) {
+        read_move_ids((int)(MOVE_SET_PROFILE - MOVE_VIEWER_FIRST_PROFILE) / 3);
+        sMoveIdsChanges = move_set_changes();
     }
     return (const uint16_t (*)[MOVE_VIEWER_SLOTS])sMoveIds;
 }
@@ -1031,8 +1044,8 @@ static int sCharacterCount;
 
 const MoveViewerCharacter *move_viewer_characters(int *count) {
     /* D_80038A64 (ROM 0x39664) holds the addresses of the banks' lists of profiles, which lie before it in the ROM's
-     * main data, one after another: each runs up to the next one, the last up to the table itself (as the Move List
-     * reads them, move_list.cpp). Entry e of bank b is character (b << 8) | (e + 1) (func_800C33F4). */
+     * main data, one after another: each runs up to the next one, the last up to the table itself. Entry e of bank b
+     * is character (b << 8) | (e + 1) (func_800C33F4). */
     const uint32_t table = 0x39664;
     const uint32_t ramToRom = 0x7FFFF400;
     const int banks = 10;

@@ -464,27 +464,27 @@ without a depth buffer, so that order alone decides which object covers which.
 - F1 shows the menu bar, with three menus, as Ship of Harkinian has them: the program's own settings, what the port adds
   to the game, and the debugging tools. Its Settings menu opens the Input Editor (the controls), and its Graphics
   submenu holds the graphics settings (below, "The graphics settings"). Its Enhancements menu opens the Costume Colours
-  (below, "The Costume Colours"), Extra Characters (below, "Extra Characters") and the Sound Player (below, "The Sound
-  Player"); its Boot submenu chooses how the game
-  starts (below, "The splash screen"); and its Championship submenu sets the number of matches in a championship run for
-  every title (1 to 9; the original game's 9, saved in the settings file as `gChampionshipMatches`): the game reads it
-  when a run starts (`port_championship_matches`, `src/game_sdk.c`), and a shorter run leaves out the first contenders
-  and still ends with the title match. Its "Cruiserweight: all groups" box (`gCruiserweightAllGroups`; off, as in the
-  original game) lets a wrestler of any group enter the Cruiserweight title: its character select shows the 9 pages
-  the other titles show in place of its own two (`docs/CHARACTERS.md`, "The groups"), while its 8 contenders are still
-  drawn from its list of 14 cruiserweights (`port_cruiserweight_all_groups`). Without a window (`--headless`, the
-  tests) a run has 9 matches and the Cruiserweight title keeps its own pages. Its Debug menu opens the Match Inspector,
-  the Player Console (below, "The Player Console"), the Move List (below, "The Move List"), the Move Viewer (below, "The
-  Move Viewer"), the Sound Test and LibUltraShip's Console, Stats and Gfx Debugger. At the bar's right-hand end, Quit
-  closes the window and ends the program, and Reset starts the program again with the same options, so the game boots
-  afresh (as the Boot setting says), as after a console's reset button (Ctrl+R and the console's `reset` do the same).
-  The game cannot be started over inside the program: its boot loop never returns, and its variables have changed since
-  the ROM filled them. While the bar shows, the mouse cursor stays visible; otherwise it hides a few seconds after the
-  mouse last moved, except under a debugger, where it always stays visible (stopped at a breakpoint, the program runs no
-  frames that could show it again), and under WSL. Under WSL the window opens on WSLg's Wayland display: on its X11
-  display no cursor shows over the window (`src/context.cpp`; setting `SDL_VIDEO_DRIVER=x11` chooses X11 anyway). The
-  Gfx Debugger's Debug button holds the match on its current frame and lists the frame's commands as a tree; clicking
-  one draws the frame only up to it. Resume Game lets the match go on.
+  (below, "The Costume Colours"), Extra Characters (below, "Extra Characters"), the Profile Move Editor (below, "The
+  Profile Move Editor") and the Sound Player (below, "The Sound Player"); its Boot submenu chooses how the game starts
+  (below, "The splash screen"); and its Championship submenu sets the number of matches in a championship run for every
+  title (1 to 9; the original game's 9, saved in the settings file as `gChampionshipMatches`): the game reads it when a
+  run starts (`port_championship_matches`, `src/game_sdk.c`), and a shorter run leaves out the first contenders and
+  still ends with the title match. Its "Cruiserweight: all groups" box (`gCruiserweightAllGroups`; off, as in the
+  original game) lets a wrestler of any group enter the Cruiserweight title: its character select shows the 9 pages the
+  other titles show in place of its own two (`docs/CHARACTERS.md`, "The groups"), while its 8 contenders are still drawn
+  from its list of 14 cruiserweights (`port_cruiserweight_all_groups`). Without a window (`--headless`, the tests) a run
+  has 9 matches and the Cruiserweight title keeps its own pages. Its Debug menu opens the Match Inspector, the Player
+  Console (below, "The Player Console"), the Move Viewer (below, "The Move Viewer"), the Sound Test and LibUltraShip's
+  Console, Stats and Gfx Debugger. At the bar's right-hand end, Quit closes the window and ends the program, and Reset
+  starts the program again with the same options, so the game boots afresh (as the Boot setting says), as after a
+  console's reset button (Ctrl+R and the console's `reset` do the same). The game cannot be started over inside the
+  program: its boot loop never returns, and its variables have changed since the ROM filled them. While the bar shows,
+  the mouse cursor stays visible; otherwise it hides a few seconds after the mouse last moved, except under a debugger,
+  where it always stays visible (stopped at a breakpoint, the program runs no frames that could show it again), and
+  under WSL. Under WSL the window opens on WSLg's Wayland display: on its X11 display no cursor shows over the window
+  (`src/context.cpp`; setting `SDL_VIDEO_DRIVER=x11` chooses X11 anyway). The Gfx Debugger's Debug button holds the
+  match on its current frame and lists the frame's commands as a tree; clicking one draws the frame only up to it.
+  Resume Game lets the match go on.
 - Closing the window ends the program.
 
 The inspector only reads the game's records, through `src/dev/dev_records.c`, which is compiled with the game's
@@ -559,30 +559,21 @@ Filters pick the kinds of line and the players; Copy puts the shown lines on the
 console only reads the game's records and functions (`src/dev/dev_records.c`, `dev_players_*`), in the game's frame
 hand-off, as the Match Inspector does.
 
-### The Move List
+### Where the moves are
 
-The Move List (`src/dev/move_list.cpp`; F1, Debug, Move List) shows each wrestler's moves as the game stores them, as
-data: no names, and nothing is played. A wrestler's moves are not in the game code's read-only data. They are in the
-ROM's resource archive: each wrestler has three resources in a row (a profile, a move table and an animation list,
-from 0x12B to 0x20E; `src/res_convert.c`), and the move table is LZSS-compressed in the ROM. Unpacked, it holds 279
-entries of 0x18 bytes, six 32-bit words each. When a wrestler starts a move, the game unpacks one entry into the
-wrestler's `WrMove` (`func_800A7C40` and `unpackMoveRecord` in the decompilation; `include/wrestler.h` names the
-fields). Only the small tables that say which entry is which are in the game code's data, and the window reads them
-from the ROM: `D_80030570` (ROM 0x31170) gives each entry's first animation in the animation list, and `D_800E3C20` (ROM
-0xD70C0) the entries of the twelve grapple moves (`func_800D00FC` picks one by the grapple's strength, the A button
-and the pad's direction bits).
-
-The window loads the tables with the game's own loader (`res_load`), so it works once the game has booted. Choose a
-wrestler by profile; the list beside each profile is the character ids that use it (`D_80038A64`: bank, then entry plus
-one; Benoit is profile 0x137, character 0x0009), and the last choice is the table of 60 entries that is no one
-wrestler's (resource 0x126). Each entry shows its number, its offset in the unpacked table, its first animation and,
-for the grapple moves, which grapple. Open an entry for its six words, then each field: its word and bits, and its
-value (the game's animation id is the list's value plus 0x110B). "Save as JSON" writes the chosen table beside the
-program as `moves_0x137.json` (for profile 0x137), and "Save all as JSON" writes every table as `moves_all.json`
-(about 15 MB); the console's `moves 0x137`, `moves shared` and `moves all` do the same. Each file starts with the
-field layout (`fieldLayout`: each field's word, first bit, bit count and whether it is signed), then the tables, each
-with where its resources are in the ROM and its entries: slot, offset, the six words, the animations and the fields'
-values.
+A wrestler's moves are not in the game code's read-only data. They are in the ROM's resource archive: each profile (the
+set of resources a wrestler fights with; several characters can share one) is three resources in a row, a profile, a
+move table and an animation list, from 0x12B to 0x20E (`src/res_convert.c`), and the move table is LZSS-compressed in
+the ROM. Unpacked, it holds 279 entries of 0x18 bytes, six 32-bit words each. When a wrestler starts a move, the game
+unpacks one entry into the wrestler's `WrMove` (`func_800A7C40` and `unpackMoveRecord` in the decompilation;
+`include/wrestler.h` names the fields, and `src/dev/move_fields.h` lists them with what each does where the
+decompilation has shown it). Only the small tables that say which entry is which are in the game code's data:
+`D_80030570` (ROM 0x31170) gives each entry's first animation in the animation list, and `D_800E3C20` (ROM 0xD70C0)
+the entries of the twelve grapple moves (`func_800D00FC` picks one by the grapple's strength, the A button and the
+pad's direction bits). The characters that fight with each profile are in `D_80038A64` (a bank, then an entry plus
+one: Benoit is profile 0x137, character 0x0009). Resource 0x126 is one more move table, of 60 entries, that is no one
+wrestler's: the moves every wrestler shares. The Move Viewer (below) shows the profiles' tables, and the Profile Move
+Editor (below) changes one of them.
 
 ### The Move Viewer
 
@@ -592,14 +583,16 @@ game (the title, the menus, a match, the game paused) and changes nothing in the
 would with the window closed (see "How it stays apart from the game" below).
 
 The stand-ins are always AKI man (character 0x601) and THQ man (the same character in his second costume), because who
-plays a move does not change it: the profile does. A profile is the set of resources that holds a wrestler's moves
-(see "The Move List"), and several characters can share one. Choose a profile from the list at the top, or step
-through the 75 profiles with the two arrows beside it. Each profile in the list shows the characters that fight with
-it, those with a name first; one the game has no name for shows its character id (0x1C7 shows 0x20A, a character that
-no menu offers). The entry chosen stays when the profile changes, so one move can be watched profile after profile;
-when a profile has no animation for that entry, the window says so and shows no picture.
+plays a move does not change it: the profile does. A profile is the set of resources that holds a wrestler's moves (see
+"Where the moves are"), and several characters can share one. Choose a profile from the list at the top, or step through
+the 76 profiles with the two arrows beside it. Each profile in the list shows the characters that fight with it, those
+with a name first; one the game has no name for shows its character id (0x1C7 shows 0x20A, a character that no menu
+offers). Profile 0x1C7 plays with the moves the Profile Move Editor gave it (below, "The Profile Move Editor"), loaded
+again after each change, and the text about an entry copied from another profile says which one; the viewer only shows
+them. The entry chosen stays when the profile changes, so one move can be watched profile after profile; when a profile
+has no animation for that entry, the window says so and shows no picture.
 
-**The list.** It has the Move List's 279 entries, with the kind of move each one is and what it is. Without "All
+**The list.** It has the move table's 279 entries, with the kind of move each one is and what it is. Without "All
 moves" it lists only the grapples, strikes, turnbuckle moves and dives that the chosen profile has: an entry the
 profile's move table leaves empty (six zero words) is left out even where the animation list has animations for it.
 "All moves" lists every entry: counters and reversals, taunts, holds, entries the game never starts. There an entry
@@ -610,17 +603,19 @@ comments: `D_800E3C20` and `func_800D00FC` for the grapples, `func_800C5440` and
 make a combo (the profile's flag at +0x38, bit 0), where 0x021, 0x026 and 0x02B are combo hits and two entries after
 each is the last hit, and thirteen that do not grapple at all (bit 1 or 41: managers, valets and the like), whose
 entries 0 to 6 are strikes. A label ending in "?" gives the likely meaning of an entry whose code has not been followed
-step by step. The directions are the pad's bits that the game adds to a move, as in the Move List.
+step by step. The directions are the pad's bits that the game adds to a move (0x800 up, 0x400 down, 0x200 left,
+0x100 right).
 
 **Names.** The game has no names for its moves, but it gives each move a number of its own, its move id: the entry's
-`nameId` (a field of the Move List), the same in every profile that has the move. The same entry holds different moves
-in different profiles, and one move can be in several entries, so a name goes by the move id, not the entry: given
-once, it shows wherever the move is. Under the text about the entry, "Move" shows the move id of the entry shown, with
-a field for its name. "Move information", under the controls, has a field for notes, the entries of every profile that
-hold the move (choosing one shows it), and the move's values in this profile's table as the game unpacks them when the
-move starts (`src/dev/move_fields.h`, shared with the Move List, which says what each value does where the
-decompilation has shown it). The values are shown, not changed. The list shows a move's name before what the entry is,
-and the filter finds names too. The names and notes are kept in `td-move-info.json`, beside the settings file
+`nameId` (`src/dev/move_fields.h`), the same in every profile that has the move. The same entry holds different moves in
+different profiles, and one move can be in several entries, so a name goes by the move id, not the entry: given once, it
+shows wherever the move is. Under the text about the entry, "Move" shows the move id of the entry shown, with a field
+for its name. The Profile Move Editor has the same field for each move it lists (below, "The Profile Move Editor"): a
+name given in either window shows in both. "Move information", under the controls, has a field for notes, the entries of
+every profile that hold the move (choosing one shows it), and the move's values in this profile's table as the game
+unpacks them when the move starts (`src/dev/move_fields.h`, which says what each value does where the decompilation has
+shown it). The values are shown, not changed. The list shows a move's name before what the entry is, and the filter
+finds names too. The names and notes are kept in `td-move-info.json`, beside the settings file
 (`src/dev/move_info.cpp`), written when a field is left:
 
 ```json
@@ -638,7 +633,7 @@ lost. The file holds only the user's own text; deleting it takes every name away
 (`tests/move_info/main.cpp`) checks the file's reading and writing.
 
 **What the two play.** An entry's animations are its part of the profile's animation list: `D_80030570` gives each
-entry's first value in the list, and the game's animation id is the list's value plus 0x110B, as in the Move List. In
+entry's first value in the list, and the game's animation id is the list's value plus 0x110B. In
 a grapple, a counter, a hold (entries 0x0EF to 0x10F), a grapple of an opponent on the turnbuckle (0x078 and 0x079)
 and the four entries beside the specials (0x03B, 0x03C, 0x042 and 0x043), the animations come in pairs, one for each
 wrestler: the first stand-in plays the first, third, fifth ... and the second stand-in the second, fourth, sixth ...,
@@ -733,7 +728,7 @@ in, these switches of the port are on:
 - Graphics: the game's code hands each finished list of drawing commands to the port as a graphics task; the viewer's
   go to the viewer's own list, not into the game's frame (`port_gfx_divert`, `src/game_sdk.c`).
 - Loads: the viewer loads the profile's move table and animation list, the stand-ins' models and textures, and once,
-  for "Move information", the move tables of all 75 profiles, with the game's loader, but they are not counted as the
+  for "Move information", the move tables of all 76 profiles, with the game's loader, but they are not counted as the
   game's loads (`port_res_quiet`, `src/port.c`), so the developer
   match's resource log and load count are what they would be without the viewer.
 - The game trace, in the trace build, notes nothing (`game_trace_pause`; `docs/TESTING.md`, "The game trace"). The
@@ -850,13 +845,17 @@ colours. The game's save keeps costumes for the first 64 wrestler numbers only, 
 costumes in its own file. It puts them back each time the game builds its costume records afresh (`func_8002BAB8`: the
 first time the menus need them, and when the game makes a new save).
 
-That file is `td-alt-wrestler.json`, beside the settings file. It holds an entry for each character you changed, or
-whose costumes the game changed, under its id (`"0x20A"`): `name`, `height` and `weight` (left out for the defaults),
+That file is `td-extra-characters.json`, beside the settings file (`src/dev/extra_file.cpp`; version 0.1.0 and those
+before it called it `td-alt-wrestler.json`, and the port renames that file the first time it starts). Its
+`characters` section holds an entry for each character you changed, or whose costumes the game changed, under its id
+(`"0x20A"`): `name`, `height` and `weight` (left out for the defaults),
 `movesFrom` (a character id; `"0x000"` for its own moves), `headFrom` (a character id; `"0x000"` for its own
 head), and `costumes`, four of them, each with its long name
 (`name`), short name (`short`) and `look`: the four values the save keeps of a costume, as 8 hexadecimal digits. A
 name's byte past ~ (a symbol of the menu's keyboard, such as ♂) is written `\xHH`, and a backslash `\x5C`. Deleting
-the file gives every character its defaults back. The file holds only your own text and choices, no data from the ROM.
+the file gives every character its defaults back. Its `profiles` section is the Profile Move Editor's (below,
+"The Profile Move Editor"); each window writes only its own section and keeps the other as it is. The file holds
+only your own text and choices, no data from the ROM.
 
 A change takes effect between two of the game's frames while the menus run. During a match it waits until the match
 ends, because a match looks the name entries up as it goes.
@@ -883,6 +882,64 @@ Any head fits any body: every look of every body type has an entry for each of t
 reads it), and the largest head on the largest body takes 641 of the 700 vertices a player's model has room for
 (`func_8000C91C`), against 627 for the game's own largest. When the setting changes, a player that wears the character
 and whose head number the new list lacks takes the first head, as the game does when it sets a player up.
+
+### The Profile Move Editor
+
+The Profile Move Editor (`src/dev/profile_move_editor.cpp`; F1, Enhancements, Profile Move Editor) changes the moves of
+profile 0x1C7, the one only character 0x20A (Giant-Stinger) fights with, so no other wrestler of the game changes. Extra
+Characters puts him on a select page, and a manager or valet that borrows his moves gets them too. Each entry of 0x1C7's
+move table that starts a move can be given the move another profile has in the same entry: the window lists the
+grapples, strikes, turnbuckle moves and dives, and with "All moves" the taunts, poses and counters as well. Each row
+shows the entry, what it is (the Move Viewer's table, `src/dev/move_entries.h`), the move it holds now, with a field for
+its name and its move id beside it, and under "From" where that move comes from: "Its own", or a profile with the
+characters that fight with it. The list under "From" offers only the profiles whose move 0x1C7 can take. "Show" plays
+the entry in the Move Viewer, which loads 0x1C7 again after each change and says which entries are copies; the viewer
+only shows, it changes no move. The names are the Move Viewer's (above, "Names"), kept by move id in
+`td-move-info.json`, so a name given in either window shows in both, and in every entry that holds the move; each window
+takes its copy of a name again when the other changes it (`MoveInfoChanges`). "Put every move back" gives every entry
+its own move back. A change shows from the next match: the game loads a wrestler's moves when a match starts
+(`loadPlayerResourceSet`).
+
+What comes with a move (`src/move_set.c`):
+
+- A move is a group of entries. After a front grapple come the four entries the receiver reverses it with (the
+  receiver's profile picks one, `func_800A8D14`), before a catch comes its reach, after a strong strike the counter
+  done to it, and so on. The whole group is copied, each entry with its animations from the source's animation list
+  (`D_80030570` says where each entry's animations start, the same in every profile).
+- A move that leads into a hold names the hold (`unk3A7`: one of the hold entries 0x0EF to 0x10F). The hold comes too:
+  into the same hold entry when 0x1C7 does not need it, else into the first one 0x1C7 does not need, and the move's
+  link is changed to name it. 0x1C7 needs a hold entry that one of its own moves still leads into. Two given moves
+  from one profile that lead into one hold share a single copy.
+- Refused, with the reason shown in red: a move whose hold finds no free hold entry; any move of a manager's or a
+  valet's profile, whose entries hold other moves; a strong B grapple of a profile whose B grapples make a combo, as
+  0x1C7's do not; an entry the other profile leaves empty.
+- Nothing else of the move changes: its power, damage and the rest are the other profile's. A move that goes on into
+  another one when it ends (`moveCode`) goes on into 0x1C7's own move in that entry, as the game names an entry there,
+  not a move.
+
+How it reaches the game: the game's loader calls `port_res_loaded` (`src/port.c`) with every resource it loads, and
+for resource 0x1C8 (0x1C7's move table) and 0x1C9 (its animation list) the move set copies its own tables over what
+was loaded (`move_set_loaded`). It builds them from the profiles' tables in the game's archive, without running any of
+the game's code, so the changes work when the game runs from its archive, as in the player's launch; the developer
+modes read the ROM and keep 0x1C7's own moves, unless given `--archive`. With no change nothing is copied, and the
+game plays exactly as it would without the editor.
+
+The changes are kept in `td-extra-characters.json`, its `profiles` section (above, "Extra Characters"), written at
+each change:
+
+```json
+{
+  "profiles": {
+    "0x1C7": { "moves": { "0x012": { "from": "0x137" } } }
+  }
+}
+```
+
+Each key under `moves` is an entry of 0x1C7, and `from` the profile its move comes from. The port reads it as it
+starts; a change it cannot make is left out (the console says why, and the window shows it in red), and that entry
+keeps 0x1C7's own move. Deleting the section gives 0x1C7 its own moves back. The test `move_set`
+(`tests/test_move_set.c`) checks the copies, the holds and the refusals with made-up profiles, and `extra_file`
+(`tests/extra_file/main.cpp`) the file and its renaming.
 
 ### Playing the match
 

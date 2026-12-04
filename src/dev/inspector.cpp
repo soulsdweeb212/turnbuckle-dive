@@ -12,11 +12,11 @@
 // Keys, in the window: F5 shows and hides the inspector, F6 pauses and resumes, F7 runs one frame and pauses, F8
 // changes the slow motion (1, 2, 4, 8 window frames per game frame). F1 shows the menu bar: its Settings menu opens the
 // Input Editor and holds the graphics settings; its Enhancements menu opens the Costume Colours
-// (src/dev/costume_colours.cpp), Extra Characters (src/dev/extra_characters_window.cpp) and the Sound Player
-// (src/dev/sound_player.cpp) and holds how the game boots and the championship settings (a run's length, entrants of
-// any group in the Cruiserweight title); its Debug menu opens this window, the Player Console, the Move List
-// (src/dev/move_list.cpp), the Move Viewer (src/dev/move_viewer.cpp), the Sound Test and LibUltraShip's Console, Stats
-// and Gfx Debugger. The console also takes the commands pause, step [frames], slowmo [factor] and reset.
+// (src/dev/costume_colours.cpp), Extra Characters (src/dev/extra_characters_window.cpp), the Profile Move Editor
+// (src/dev/profile_move_editor.cpp) and the Sound Player (src/dev/sound_player.cpp) and holds how the game boots and
+// the championship settings (a run's length, entrants of any group in the Cruiserweight title); its Debug menu opens
+// this window, the Player Console, the Move Viewer (src/dev/move_viewer.cpp), the Sound Test and LibUltraShip's
+// Console, Stats and Gfx Debugger. The console also takes the commands pause, step [frames], slowmo [factor] and reset.
 #include "inspector.h"
 
 #include <algorithm>
@@ -54,7 +54,7 @@
 #include "graphics_settings.h"
 #include "costume_colours.h"
 #include "extra_characters_window.h"
-#include "move_list.h"
+#include "profile_move_editor.h"
 #include "move_viewer.h"
 #include "pad_ports.h"
 #include "screen_copy.h"
@@ -596,11 +596,11 @@ extern "C" int dev_inspector_start(void) {
         cvars, gLus.window, "gMatchInspectorShown", false, "Match Inspector", ImVec2(560, 520), ImGuiWindowFlags_None));
     gLus.window->GetGui()->AddGuiWindow(std::make_shared<LUS::InputEditorWindow>(
         "gInputEditorShown", "Input Editor", gLus.ctx->GetChildren().GetFirst<LUS::ControlDeck>(), gLus.window));
-    td::AddMoveListWindow(cvars, gLus.window);
     td::AddMoveViewerWindow(cvars, gLus.window);
     td::AddPlayerConsoleWindow(cvars, gLus.window);
     td::AddCostumeColoursWindow(cvars, gLus.window);
     td::AddExtraCharactersWindow(cvars, gLus.window);
+    td::AddProfileMoveEditorWindow(cvars, gLus.window);
     td::AddSoundTestWindow(cvars, gLus.window);
     td::AddSoundPlayerWindow(cvars, gLus.window);
     // The game's Rumble Pak motors (src/game_sdk.c) start and stop the pads' rumble.
@@ -613,10 +613,11 @@ extern "C" int dev_inspector_start(void) {
     game_sdk_set_championship_matches(cvars->GetInteger(kChampionshipMatches, 9));
     game_sdk_set_cruiserweight_all_groups(cvars->GetInteger(kCruiserweightAllGroups, 0));
     td::AddDebugMenu(gLus.window,
-                     { "Match Inspector", td::kPlayerConsoleWindow, td::kMoveListWindow, td::kMoveViewerWindow,
+                     { "Match Inspector", td::kPlayerConsoleWindow, td::kMoveViewerWindow,
                        td::kSoundTestWindow },
                      { "Input Editor" }, [] { gResetAsked = true; }, DrawSettings,
-                     { td::kCostumeColoursWindow, td::kExtraCharactersWindow, td::kSoundPlayerWindow },
+                     { td::kCostumeColoursWindow, td::kExtraCharactersWindow, td::kProfileMoveEditorWindow,
+                       td::kSoundPlayerWindow },
                      DrawEnhancements);
     AddConsoleCommands();
     return 0;

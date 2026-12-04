@@ -5,6 +5,7 @@
 #include <stdlib.h>
 
 #include "game.h"
+#include "move_set.h"
 
 static uint32_t g_res_loaded;
 static void (*g_res_hook)(uint32_t id);
@@ -32,7 +33,8 @@ _Noreturn void port_fatal(const char *fmt, ...) {
 
 /* func_80003684 (the game's resource loader) calls this once a whole resource is in RAM: the one place every loaded
  * resource passes. It checks what the loader passes, turns the resource into the PC's byte order where the game reads
- * it as integers (res_convert, src/res_convert.c), and counts the call. */
+ * it as integers (res_convert, src/res_convert.c), gives profile 0x1C7's tables the moves the Move Viewer gave it
+ * (move_set_loaded, src/move_set.h; nothing when it gave none), and counts the call. */
 void port_res_loaded(uint32_t id, void *buf, int32_t size) {
     if (id < 1 || id > GAME_RES_COUNT) {
         port_fatal("port_res_loaded: resource id 0x%X is outside 1..0x%X", id, GAME_RES_COUNT);
@@ -41,6 +43,7 @@ void port_res_loaded(uint32_t id, void *buf, int32_t size) {
         port_fatal("port_res_loaded: resource 0x%X has size %d at %p", id, (int)size, buf);
     }
     res_convert(id, buf, size);
+    move_set_loaded(id, buf, size);
     if (g_res_quiet) {
         return; /* the Move Viewer's own load (port_res_quiet) */
     }
