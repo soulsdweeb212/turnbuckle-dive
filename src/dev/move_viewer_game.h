@@ -19,13 +19,15 @@ extern "C" {
 #define MOVE_VIEWER_COSTUMES 4         /* a character's costumes, 0 to 3 */
 
 /* Where the receiver stands when the two animations start, measured in the doer's terms: `forward` along the way the
- * doer faces and `side` across it, 0x1000 to a full turn for `turn`, the receiver's facing less the doer's. With
- * by_hips, the receiver's hips are put there from the doer's hips; else its position from the doer's position. */
+ * doer faces and `side` across it, 0x1000 to a full turn for `turn`, the receiver's facing less the doer's, and `rise`
+ * how much higher it stands. With by_hips, the receiver's hips are put there from the doer's hips at the animations'
+ * first frame; else its root (the point the game poses a wrestler from) from the doer's root. */
 typedef struct {
     int by_hips;
     float forward;
     float side;
     int32_t turn;
+    float rise;
 } MoveViewerPlace;
 
 /* What the camera does: it looks at a point `height` above the floor, between where the two stand-ins' hips are when
@@ -63,6 +65,18 @@ const void *move_viewer_draw(const MoveViewerScene *scene, uint32_t *count);
 int move_viewer_load_profile(uint16_t profile);
 /* Whether entry `entry` of the loaded move table holds a move (its six words are not all zero). */
 int move_viewer_entry_filled(int entry);
+/* The six words of entry `entry` of the loaded move table, in the PC's order; 0 (and nothing written) when the entry
+ * holds no move. */
+int move_viewer_entry_words(int entry, uint32_t words[6]);
+
+#define MOVE_VIEWER_PROFILES ((MOVE_VIEWER_LAST_PROFILE - MOVE_VIEWER_FIRST_PROFILE) / 3 + 1) /* 75 */
+#define MOVE_VIEWER_NO_MOVE 0xFFFF
+/* The move id of every entry of every profile (the game's own number for a move, the entry's nameId, the same for a
+ * move whichever profile has it): [p][entry] for profile MOVE_VIEWER_FIRST_PROFILE + 3 * p, MOVE_VIEWER_NO_MOVE for an
+ * entry that holds no move. Read once, the first time it is asked for (75 move tables, through the game's loader in
+ * the viewer's memory); NULL while the scene cannot be made. */
+const uint16_t (*move_viewer_move_ids(void))[MOVE_VIEWER_SLOTS];
+
 /* The animations the game plays for entry `entry` of the loaded profile, in order: up to max ids into ids; returns
  * how many there are (which may be more than max). */
 int move_viewer_entry_animations(int entry, uint16_t *ids, int max);

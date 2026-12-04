@@ -26,6 +26,8 @@
 #include "ship/window/gui/Gui.h"
 #include "ship/window/gui/GuiWindow.h"
 
+#include "move_fields.h"
+
 extern "C" {
 #include "game.h"
 #include "resources.h"
@@ -48,41 +50,6 @@ constexpr uint32_t kRomGrappleSlots = 0xD70C0;   // D_800E3C20: u16 [2][2][3], t
 constexpr uint32_t kRomBanks = 0x39664;          // D_80038A64: 10 addresses of u16 lists of profiles
 constexpr uint32_t kBanks = 10;
 constexpr uint32_t kMainRamToRom = 0x7FFFF400;
-
-// One field of an entry, as unpackMoveRecord takes it: `bits` bits of word `word` from bit `shift`. A signed
-// field is a 6-bit value whose bit 5 the game extends into the byte's top bits. Names and order are WrMove's
-// (include/wrestler.h in the decompilation).
-struct Field {
-    const char* name;
-    uint8_t word;
-    uint8_t shift;
-    uint8_t bits;
-    bool sign;
-};
-
-constexpr Field kFields[] = {
-    { "unk38C", 0, 0, 11, false },          { "nameId", 5, 5, 12, false },
-    { "power", 0, 11, 6, false },           { "spiritGainSelf", 0, 17, 6, true },
-    { "spiritDeltaTarget", 0, 23, 6, true }, { "stunBits", 1, 0, 3, false },
-    { "koBits", 1, 3, 3, false },           { "attackPart", 1, 6, 3, false },
-    { "targetPart", 1, 9, 3, false },       { "activeJoint[0]", 2, 0, 5, false },
-    { "activeJoint[1]", 2, 5, 5, false },   { "activeJoint[2]", 2, 10, 5, false },
-    { "targetJoint", 5, 0, 5, false },      { "unk39B", 3, 22, 3, false },
-    { "partDamage[0]", 3, 28, 3, false },   { "partDamage[1]", 4, 0, 3, false },
-    { "partDamage[2]", 4, 3, 3, false },    { "partDamage[3]", 1, 28, 4, false },
-    { "partDamage[4]", 1, 12, 4, false },   { "unk3A1", 3, 25, 3, false },
-    { "spiritOnFinish", 3, 16, 6, true },   { "moveCode", 3, 0, 8, false },
-    { "unk3A4", 2, 20, 6, false },          { "unk3A5", 2, 15, 5, false },
-    { "range", 3, 8, 8, false },            { "unk3A7", 2, 26, 6, false },
-    { "unk3A8[0]", 1, 16, 6, true },        { "unk3A8[1]", 1, 22, 6, true },
-    { "flags", 4, 6, 26, false },
-};
-
-int32_t FieldValue(const Field& f, const uint32_t* words) {
-    uint32_t v = (words[f.word] >> f.shift) & ((f.bits == 32 ? 0u : 1u << f.bits) - 1u);
-
-    return f.sign && (v & 0x20) ? static_cast<int32_t>(v) - 0x40 : static_cast<int32_t>(v);
-}
 
 uint16_t RomU16(uint32_t at) {
     uint8_t b[2];
@@ -262,9 +229,9 @@ void WriteTable(FILE* f, const Table& t, const SlotInfo& info, const std::vector
             std::fprintf(f, "%s\"%s\"", i ? ", " : "", Hex(anims[i], 4).c_str());
         }
         std::fprintf(f, "], \"fields\": { ");
-        for (size_t i = 0; i < sizeof kFields / sizeof kFields[0]; i++) {
-            std::fprintf(f, "%s\"%s\": %d", i ? ", " : "", kFields[i].name,
-                         static_cast<int>(FieldValue(kFields[i], w)));
+        for (size_t i = 0; i < kMoveFieldCount; i++) {
+            std::fprintf(f, "%s\"%s\": %d", i ? ", " : "", kMoveFields[i].name,
+                         static_cast<int>(MoveFieldValue(kMoveFields[i], w)));
         }
         std::fprintf(f, " } }%s\n", slot + 1 < t.Entries() ? "," : "");
     }
@@ -281,11 +248,10 @@ bool SaveJson(const std::string& path, const std::vector<const Table*>& tables, 
     }
     std::fprintf(f, "{\n  \"entryBytes\": %u,\n  \"animationBase\": \"%s\",\n  \"fieldLayout\": [\n", kEntryBytes,
                  Hex(kAnimationBase, 4).c_str());
-    for (size_t i = 0; i < sizeof kFields / sizeof kFields[0]; i++) {
-        const Field& fl = kFields[i];
+    for (size_t i = 0; i < kMoveFieldCount; i++) {
+        const MoveField& fl = kMoveFields[i];
         std::fprintf(f, "    { \"name\": \"%s\", \"word\": %d, \"firstBit\": %d, \"bits\": %d, \"signed\": %s }%s\n",
-                     fl.name, fl.word, fl.shift, fl.bits, fl.sign ? "true" : "false",
-                     i + 1 < sizeof kFields / sizeof kFields[0] ? "," : "");
+                     fl.name, fl.word, fl.shift, fl.bits, fl.sign ? "true" : "false", i + 1 < kMoveFieldCount ? "," : "");
     }
     std::fprintf(f, "  ],\n  \"tables\": [\n");
     for (size_t i = 0; i < tables.size(); i++) {
@@ -468,8 +434,8 @@ class MoveListWindow : public Ship::GuiWindow {
         ImGui::TableSetupColumn("bits");
         ImGui::TableSetupColumn("value");
         ImGui::TableHeadersRow();
-        for (const Field& f : kFields) {
-            int32_t v = FieldValue(f, w);
+        for (const MoveField& f : kMoveFields) {
+            int32_t v = MoveFieldValue(f, w);
 
             ImGui::TableNextRow();
             ImGui::TableNextColumn();

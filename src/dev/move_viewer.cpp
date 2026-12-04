@@ -12,7 +12,8 @@
 //
 // How it plays it: the window keeps the frame to show and moves it on by the clock, 30 frames a second at normal speed
 // (one frame of an animation per frame of the game, which runs at 30), so the move plays while the game is paused too.
-// The receiver starts where the game puts it when such a move starts (PlaceOf, measured from matches).
+// The receiver stands where the game puts it in that move (PlaceOf: the table move_places.inc, which
+// tools/move_places.py measures in matches).
 //
 // How it shows it: in each window frame that draws the game, MoveViewerFrame asks for the picture of the two stand-ins
 // at that frame (move_viewer_draw: the game's code poses and draws them in the viewer's own memory, only when something
@@ -24,9 +25,16 @@
 // is, from the game code that starts it; kComboEntries and kNoGrappleEntries say where two kinds of wrestler differ.
 // Unless "All moves" is on, the list shows only the grapples, strikes, turnbuckle moves and dives the profile has:
 // entries its move table fills.
+//
+// Names: the game has no names for its moves, but each has a number of its own, its move id (the entry's nameId), the
+// same in every profile that has the move. A name and notes the user gives a move are kept by that number in
+// td-move-info.json (src/dev/move_info.cpp), so they show wherever the move is: in the list, above the controls and
+// under "Move information", which also has the move's values in this profile's table and the other entries that hold
+// it.
 #include "move_viewer.h"
 
 #include <algorithm>
+#include <cfloat>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -34,6 +42,7 @@
 #include <cstring>
 #include <iterator>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <imgui.h>
@@ -46,6 +55,8 @@
 #include "ship/window/gui/Gui.h"
 #include "ship/window/gui/GuiWindow.h"
 
+#include "move_fields.h"
+#include "move_info.h"
 #include "move_viewer_game.h"
 
 namespace td {
@@ -331,36 +342,109 @@ bool Paired(int entry, Kind kind) {
     return kind == kGrapple || kind == kCounter;
 }
 
-// Where the receiver starts in entry `entry`, from where the game puts the two when such a move starts (measured in
-// matches; the decompilation's notes/MasterIndexRevenge.md, "Move Viewer rework"). Turns are in 0x1000ths of a full
-// turn, the receiver's way less the doer's.
-MoveViewerPlace PlaceOf(int entry) {
+// Where the game puts the receiver, from the doer's root, in the doer's terms: by move id (or entry) and step. The table
+// is made by tools/move_places.py from matches (docs/GAME_CODE.md, "The Move Viewer"), sorted by key and step.
+struct MovePlace {
+    uint16_t key;
+    uint8_t step;
+    float forward;
+    float side;
+    uint16_t turn;
+    float rise;
+};
+#include "move_places.inc"
+
+template <size_t N>
+const MovePlace* FindPlace(const MovePlace (&table)[N], int key, int step) {
+    auto at = std::lower_bound(std::begin(table), std::end(table), std::make_pair(key, step),
+                               [](const MovePlace& p, const std::pair<int, int>& k) {
+                                   return std::make_pair(static_cast<int>(p.key), static_cast<int>(p.step)) < k;
+                               });
+    return at != std::end(table) && at->key == key && at->step == step ? at : nullptr;
+}
+
+// The place of step `step` of `key`, or of the latest step before it that the matches saw. The third and fourth steps
+// of a hold, its rarer endings, are seldom seen; every ending of a hold starts where the hold has put the two (neither
+// wrestler's code moves its root when an ending starts), as does the second step, the usual ending.
+template <size_t N>
+const MovePlace* FindStep(const MovePlace (&table)[N], int key, int step) {
+    for (int s = step; s >= 0; s--) {
+        if (const MovePlace* p = FindPlace(table, key, s)) {
+            return p;
+        }
+    }
+    return nullptr;
+}
+
+// For an entry no match played: older estimates, from the hips (the receiver's hips from the doer's at the first
+// frame), measured in a few matches and from the game's code (the decompilation's notes/MasterIndexRevenge.md, "Move
+// Viewer rework"). Turns are in 0x1000ths of a full turn, the receiver's way less the doer's.
+MoveViewerPlace EstimatedPlace(int entry) {
     if ((entry >= 0x03D && entry <= 0x043) || entry == 0x079) {
-        return { 1, 24.0f, 0.0f, 0 }; // from behind: the receiver's hips just ahead of the doer's, the same way
+        return { 1, 24.0f, 0.0f, 0, 0.0f }; // from behind: the receiver's hips just ahead of the doer's, the same way
     }
     switch (entry) {
     case 0x044: // reversals of a grapple from behind: the receiver just behind
     case 0x045:
-        return { 1, -24.7f, 0.0f, 0 };
+        return { 1, -24.7f, 0.0f, 0, 0.0f };
     // Ground grapples: the downed one 130 (side A) or 150 (side B) ahead of the doer's place, lying one way or the
     // other; in a reversal the downed one is the doer, so the standing one is the receiver.
     case 0x0C4:
-        return { 0, 130.0f, 0.0f, 0 };
+        return { 0, 130.0f, 0.0f, 0, 0.0f };
     case 0x0C5:
-        return { 0, -130.0f, 0.0f, 0 };
+        return { 0, -130.0f, 0.0f, 0, 0.0f };
     case 0x0C6:
     case 0x0C7:
-        return { 0, 130.0f, 0.0f, 0x800 };
+        return { 0, 130.0f, 0.0f, 0x800, 0.0f };
     case 0x0C8:
     case 0x0C9:
-        return { 0, 150.0f, 0.0f, 0x800 };
+        return { 0, 150.0f, 0.0f, 0x800, 0.0f };
     case 0x0CA:
-        return { 0, 150.0f, 0.0f, 0 };
+        return { 0, 150.0f, 0.0f, 0, 0.0f };
     case 0x0CB:
-        return { 0, -150.0f, 0.0f, 0 };
+        return { 0, -150.0f, 0.0f, 0, 0.0f };
     default:
-        return { 1, 77.4f, 1.2f, 0x800 }; // in front: facing each other, the hips 77.4 apart
+        return { 1, 77.4f, 1.2f, 0x800, 0.0f }; // in front: facing each other, the hips 77.4 apart
     }
+}
+
+uint16_t MoveIdOf(int entry);
+
+// Where the receiver starts in step `step` of entry `entry` of profile `profile`, the loaded one (MoveIdOf reads its
+// table), and in *how a few words on where that comes from. The place of a step belongs to its move: the same move id
+// starts the two at the same place in every profile, within a unit or two. So: the place the matches measured for the
+// entry's move in that step, or in the latest step before it they saw; for a move no match played, the median of the
+// entry's moves, or of another entry of the same kind (the reversals of one grapple, say); and for an entry no match
+// played at all, the older estimates.
+MoveViewerPlace PlaceOf(int entry, int step, uint16_t profile, const char** how) {
+    const MovePlace* p = nullptr;
+    uint16_t move = MoveIdOf(entry);
+
+    if (move != MOVE_VIEWER_NO_MOVE) {
+        *how = "as measured for this move in matches";
+        p = FindPlace(kMovePlaces, move, step);
+        if (p == nullptr) {
+            *how = "as measured for an earlier step of this move in matches";
+            p = FindStep(kMovePlaces, move, step - 1);
+        }
+    }
+    if (p == nullptr) {
+        *how = "no match played this move: as for the other moves of this entry";
+        p = FindStep(kEntryPlaces, entry, step);
+    }
+    if (p == nullptr) {
+        EntryKind k = KindOf(entry, profile);
+
+        *how = "no match played this entry: as for another entry of its kind";
+        for (int e = k.first; e <= k.last && p == nullptr; e++) {
+            p = FindStep(kEntryPlaces, e, step);
+        }
+    }
+    if (p == nullptr) {
+        *how = "no match played this entry: an estimate";
+        return EstimatedPlace(entry);
+    }
+    return { 0, p->forward, p->side, static_cast<int32_t>(p->turn), p->rise };
 }
 
 // The playing speeds: frames of the move per frame of the game (30 a second).
@@ -397,8 +481,11 @@ struct State {
     bool inTurn = true;     // play the entry's animations one after another, rather than one of them again
     bool inPlace = true;    // keep the doer's hips over the middle, however far a move would carry the two
     MoveViewerView view = kFirstView;
-    MoveViewerPlace place{}; // where the receiver starts in the entry shown; the window can change it
-    int placeEntry = -2;     // the entry `place` is for
+    MoveViewerPlace place{}; // where the receiver starts in the step shown; the window can change it
+    int placeEntry = -2;     // the entry, step and profile `place` is for, and where it comes from (PlaceOf)
+    int placeStep = -1;
+    uint16_t placeProfile = 0;
+    const char* placeHow = "";
     uint16_t loaded = 0;     // the profile whose tables move_viewer_game.c has loaded
     int listed = -2;         // the entry whose animations `anims` holds
     std::vector<uint16_t> anims;
@@ -560,11 +647,15 @@ void Step(float by) {
     }
 }
 
-// The receiver's place in the shown entry: the game's, until the window changes it.
+// The receiver's place in the step shown: the game's (PlaceOf), until the window changes it; the game's again for
+// another step, entry or profile. It goes by the loaded profile, whose table gives the move: a profile just chosen is
+// loaded when the scene is next made (Ready), and its place is worked out then.
 const MoveViewerPlace& Place() {
-    if (gState.placeEntry != gState.entry) {
-        gState.place = PlaceOf(gState.entry);
+    if (gState.placeEntry != gState.entry || gState.placeStep != gState.step || gState.placeProfile != gState.loaded) {
+        gState.place = PlaceOf(gState.entry, gState.step, gState.loaded, &gState.placeHow);
         gState.placeEntry = gState.entry;
+        gState.placeStep = gState.step;
+        gState.placeProfile = gState.loaded;
     }
     return gState.place;
 }
@@ -583,6 +674,66 @@ bool Scene(MoveViewerScene* s) {
     s->keep_in_place = gState.inPlace ? 1 : 0;
     s->view = gState.view;
     return s->anim[0] != 0;
+}
+
+// The move id of entry `entry` of the loaded profile (move_fields.h, nameId); MOVE_VIEWER_NO_MOVE when it holds none.
+uint16_t MoveIdOf(int entry) {
+    uint32_t w[6];
+
+    if (entry < 0 || !move_viewer_entry_words(entry, w)) {
+        return MOVE_VIEWER_NO_MOVE;
+    }
+    return static_cast<uint16_t>(MoveFieldValue(kMoveFields[kMoveIdField], w));
+}
+
+// The name the user gave the move in entry `entry` of the loaded profile, "" for none.
+const char* NameOf(int entry) {
+    uint16_t move = MoveIdOf(entry);
+    const MoveInfo* info = move != MOVE_VIEWER_NO_MOVE ? FindMoveInfo(move) : nullptr;
+
+    return info != nullptr ? info->name.c_str() : "";
+}
+
+// The name and notes the window edits, those of move `move`. What is typed is kept (SaveTexts) when the field is left,
+// and before the texts are taken for another move, so that none of it is lost.
+struct Texts {
+    uint16_t move = MOVE_VIEWER_NO_MOVE;
+    unsigned reads = 0;  // MoveInfoReads when they were taken
+    bool edited = false; // typed into since they were last kept
+    char name[96] = "";
+    char notes[2048] = "";
+};
+Texts gTexts;
+
+void SaveTexts() {
+    if (gTexts.edited && gTexts.move != MOVE_VIEWER_NO_MOVE) {
+        SetMoveInfo(gTexts.move, { gTexts.name, gTexts.notes });
+    }
+    gTexts.edited = false;
+}
+
+// The texts of move `move`, from the file, unless they are those already.
+void TakeTexts(uint16_t move) {
+    if (gTexts.move == move && gTexts.reads == MoveInfoReads()) {
+        return;
+    }
+    SaveTexts();
+    const MoveInfo* info = FindMoveInfo(move);
+
+    gTexts.move = move;
+    gTexts.reads = MoveInfoReads();
+    std::snprintf(gTexts.name, sizeof gTexts.name, "%s", info != nullptr ? info->name.c_str() : "");
+    std::snprintf(gTexts.notes, sizeof gTexts.notes, "%s", info != nullptr ? info->notes.c_str() : "");
+}
+
+// After a text field: notes that it was typed into, and keeps what it holds when it is left.
+void Typed() {
+    if (ImGui::IsItemEdited()) {
+        gTexts.edited = true;
+    }
+    if (ImGui::IsItemDeactivatedAfterEdit()) {
+        SaveTexts();
+    }
 }
 
 // A profile as the list of profiles shows it: its number and the characters that play with it, those with a name
@@ -635,6 +786,12 @@ class MoveViewerWindow : public Ship::GuiWindow {
             ImGui::TextWrapped("The Move Viewer cannot load profile 0x%03X.", gState.profile);
             return;
         }
+        // While no field is typed into: what was typed is kept (as when the window was closed with a field open), and
+        // td-move-info.json is read again if it changed on disk, so that changes made to it by hand show.
+        if (!ImGui::IsAnyItemActive()) {
+            SaveTexts();
+            MoveInfoRefresh();
+        }
         DrawProfileChoice(chars, count);
         ImGui::SameLine();
         if (ImGui::Checkbox("All moves", &gState.allMoves)) {
@@ -655,6 +812,7 @@ class MoveViewerWindow : public Ship::GuiWindow {
 
             DrawPicture(about);
             DrawControls(about);
+            DrawMoveInformation(chars, count);
         }
         ImGui::EndChild();
     }
@@ -705,8 +863,9 @@ class MoveViewerWindow : public Ship::GuiWindow {
                 continue;
             }
             std::snprintf(id, sizeof id, "0x%03X", entry);
+            const char* name = unfilled ? "" : NameOf(entry);
             if (mFilter.IsActive() && !mFilter.PassFilter(id) && !mFilter.PassFilter(k.what) &&
-                !mFilter.PassFilter(kKindNames[k.kind])) {
+                !mFilter.PassFilter(kKindNames[k.kind]) && (name[0] == 0 || !mFilter.PassFilter(name))) {
                 continue;
             }
             ImGui::TableNextRow();
@@ -723,7 +882,14 @@ class MoveViewerWindow : public Ship::GuiWindow {
             ImGui::TableNextColumn();
             ImGui::TextUnformatted(kKindNames[k.kind]);
             ImGui::TableNextColumn();
-            ImGui::TextUnformatted(empty ? "(no animation)" : unfilled ? "(no move in its move table)" : k.what);
+            if (empty || unfilled || name[0] == 0) {
+                ImGui::TextUnformatted(empty ? "(no animation)" : unfilled ? "(no move in its move table)" : k.what);
+            } else {
+                // The user's name for the move, then what the entry is.
+                ImGui::TextUnformatted(name);
+                ImGui::SameLine();
+                ImGui::TextDisabled("%s", k.what);
+            }
             if (empty) {
                 ImGui::EndDisabled();
             } else if (unfilled) {
@@ -739,20 +905,25 @@ class MoveViewerWindow : public Ship::GuiWindow {
             return "The pose of the menus. Choose a move in the list.";
         }
         EntryKind k = KindOf(gState.entry, gState.profile);
-        char text[240];
+        // The holder's code (func_800CBE28) and the held one's (func_800CA758) play the hold, then one ending.
+        bool hold = gState.entry >= 0x0EF && gState.entry <= 0x10F && Steps() > 1;
+        char text[400];
 
-        std::snprintf(text, sizeof text, "Entry 0x%03X, %s%s%s%s%s", gState.entry, kKindNames[k.kind],
+        std::snprintf(text, sizeof text, "Entry 0x%03X, %s%s%s%s%s%s", gState.entry, kKindNames[k.kind],
                       k.what[0] != 0 ? ": " : "", k.what,
                       move_viewer_entry_filled(gState.entry) ? "" : "\nThis profile's move table holds no move here.",
-                      ShownPaired() ? "" : "\nA move of one wrestler.");
+                      ShownPaired() ? "" : "\nA move of one wrestler.",
+                      hold ? "\nThe steps after the first are the hold's endings: the game plays one of them after the "
+                             "first, the second unless the hold ends otherwise."
+                           : "");
         return text;
     }
 
     // `about` is the text above the controls (About), which takes more lines when the window is narrow.
     void DrawPicture(const std::string& about) {
-        // As big as fits above the controls, 4:3 as the game's picture: seven rows of buttons and the text.
+        // As big as fits above the controls, 4:3 as the game's picture: eight rows of buttons and fields, and the text.
         ImVec2 room = ImGui::GetContentRegionAvail();
-        float controls = ImGui::GetFrameHeightWithSpacing() * 7.0f + ImGui::GetTextLineHeightWithSpacing() +
+        float controls = ImGui::GetFrameHeightWithSpacing() * 8.0f + ImGui::GetTextLineHeightWithSpacing() +
                          ImGui::CalcTextSize(about.c_str(), nullptr, false, room.x).y + ImGui::GetStyle().ItemSpacing.y;
         float height = std::max(90.0f, std::min(room.x * 0.75f, room.y - controls));
         ImVec2 size(height / 0.75f, height);
@@ -768,6 +939,7 @@ class MoveViewerWindow : public Ship::GuiWindow {
 
     void DrawControls(const std::string& about) {
         ImGui::TextWrapped("%s", about.c_str());
+        DrawName();
         int steps = Steps();
 
         if (steps == 0) {
@@ -857,12 +1029,150 @@ class MoveViewerWindow : public Ship::GuiWindow {
         }
     }
 
-    // Where the second wrestler starts in this entry; not saved, the game's again for the next entry.
+    // The move's id and its name, on one row under the text about the entry.
+    static void DrawName() {
+        uint16_t move = MoveIdOf(gState.entry);
+
+        if (move == MOVE_VIEWER_NO_MOVE) {
+            return;
+        }
+        TakeTexts(move);
+        ImGui::AlignTextToFramePadding();
+        ImGui::Text("Move 0x%03X", move);
+        ImGui::SameLine();
+        if (!MoveInfoProblem().empty()) {
+            ImGui::TextDisabled("(no names: %s cannot be used; see Move information)", kMoveInfoFile);
+            return;
+        }
+        ImGui::SetNextItemWidth(-FLT_MIN);
+        ImGui::InputTextWithHint("##name", "a name of your own for this move", gTexts.name, sizeof gTexts.name);
+        Typed();
+    }
+
+    // The move's notes, the entries of every profile that hold it, and its values in this profile's table.
+    void DrawMoveInformation(const MoveViewerCharacter* chars, int count) {
+        uint32_t w[6];
+
+        if (gState.entry < 0 || !ImGui::CollapsingHeader("Move information")) {
+            return;
+        }
+        if (!move_viewer_entry_words(gState.entry, w)) {
+            ImGui::TextWrapped("This profile's move table holds no move in entry 0x%03X.", gState.entry);
+            return;
+        }
+        uint16_t move = static_cast<uint16_t>(MoveFieldValue(kMoveFields[kMoveIdField], w));
+
+        TakeTexts(move);
+        ImGui::TextWrapped("Move 0x%03X is the game's own number for this move, the same in every profile that has it. "
+                           "Its name and notes are kept by that number in %s.",
+                           move, MoveInfoPath().c_str());
+        if (MoveInfoProblem().empty()) {
+            ImGui::TextUnformatted("Notes");
+            ImGui::InputTextMultiline("##notes", gTexts.notes, sizeof gTexts.notes,
+                                      ImVec2(-FLT_MIN, ImGui::GetTextLineHeight() * 5.0f));
+            Typed();
+        } else {
+            ImGui::TextWrapped("That file %s, so the viewer shows nothing from it and does not write it, so that "
+                               "nothing in it is lost. Mend it, or move it away to begin a new one.",
+                               MoveInfoProblem().c_str());
+        }
+        DrawWhere(move, chars, count);
+        DrawValues(w);
+    }
+
+    // The entries of every profile that hold move `move`. Choosing one shows it.
+    void DrawWhere(uint16_t move, const MoveViewerCharacter* chars, int count) {
+        const uint16_t(*ids)[MOVE_VIEWER_SLOTS] = move_viewer_move_ids();
+
+        if (ids == nullptr) {
+            return;
+        }
+        if (mWhereMove != move) {
+            mWhere.clear();
+            for (int p = 0; p < MOVE_VIEWER_PROFILES; p++) {
+                for (int e = 0; e < MOVE_VIEWER_SLOTS; e++) {
+                    if (ids[p][e] == move) {
+                        mWhere.push_back({ static_cast<uint16_t>(MOVE_VIEWER_FIRST_PROFILE + 3 * p),
+                                           static_cast<uint16_t>(e) });
+                    }
+                }
+            }
+            mWhereMove = move;
+        }
+        int profiles = 0;
+
+        for (size_t i = 0; i < mWhere.size(); i++) {
+            profiles += i == 0 || mWhere[i].first != mWhere[i - 1].first ? 1 : 0;
+        }
+        ImGui::Text("In %d entr%s of %d profile%s:", static_cast<int>(mWhere.size()), mWhere.size() == 1 ? "y" : "ies",
+                    profiles, profiles == 1 ? "" : "s");
+        float rows = std::min(static_cast<float>(mWhere.size()), 6.0f) + 1.0f;
+        ImVec2 size(0.0f, rows * ImGui::GetTextLineHeightWithSpacing() + ImGui::GetStyle().CellPadding.y * 2.0f);
+
+        if (!ImGui::BeginTable("where", 2, ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY | ImGuiTableFlags_BordersOuter,
+                               size)) {
+            return;
+        }
+        ImGui::TableSetupColumn("Entry", ImGuiTableColumnFlags_WidthFixed, 50.0f);
+        ImGui::TableSetupColumn("Profile", ImGuiTableColumnFlags_WidthStretch);
+        ImGui::TableSetupScrollFreeze(0, 1);
+        ImGui::TableHeadersRow();
+        for (const auto& [profile, entry] : mWhere) {
+            char id[24];
+
+            std::snprintf(id, sizeof id, "0x%03X##%03X", entry, profile);
+            ImGui::TableNextRow();
+            ImGui::TableNextColumn();
+            if (ImGui::Selectable(id, profile == gState.profile && entry == gState.entry,
+                                  ImGuiSelectableFlags_SpanAllColumns)) {
+                if (profile != gState.profile) {
+                    ChooseProfile(profile);
+                }
+                Choose(entry);
+            }
+            ImGui::TableNextColumn();
+            ImGui::TextUnformatted(ProfileName(chars, count, profile).c_str());
+        }
+        ImGui::EndTable();
+    }
+
+    // The move's values in this profile's table (move_fields.h), as the game unpacks them when the move starts.
+    static void DrawValues(const uint32_t* w) {
+        ImGui::Text("Its values in profile 0x%03X, entry 0x%03X:", gState.profile, gState.entry);
+        if (!ImGui::BeginTable("values", 3, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV)) {
+            return;
+        }
+        ImGui::TableSetupColumn("Value", ImGuiTableColumnFlags_WidthFixed, 120.0f);
+        ImGui::TableSetupColumn("Is", ImGuiTableColumnFlags_WidthFixed, 80.0f);
+        ImGui::TableSetupColumn("What it does", ImGuiTableColumnFlags_WidthStretch);
+        ImGui::TableHeadersRow();
+        for (const MoveField& f : kMoveFields) {
+            int32_t v = MoveFieldValue(f, w);
+            bool hex = std::strcmp(f.name, "flags") == 0 || std::strcmp(f.name, "moveCode") == 0 ||
+                       std::strcmp(f.name, "nameId") == 0 || std::strcmp(f.name, "unk38C") == 0;
+
+            ImGui::TableNextRow();
+            ImGui::TableNextColumn();
+            ImGui::TextUnformatted(f.name);
+            ImGui::TableNextColumn();
+            if (hex) {
+                ImGui::Text("0x%X", static_cast<unsigned>(v));
+            } else {
+                ImGui::Text("%d", static_cast<int>(v));
+            }
+            ImGui::TableNextColumn();
+            ImGui::TextWrapped("%s", f.meaning[0] != 0 ? f.meaning : "(not known yet)");
+        }
+        ImGui::EndTable();
+    }
+
+    // Where the second wrestler starts in this step; not saved, the game's again for the next step or entry.
     void DrawPlace() {
         if (!ImGui::CollapsingHeader("Second wrestler's place")) {
             return;
         }
         Place();
+        ImGui::TextWrapped("Where the game puts it: %s.", gState.placeHow);
         float turn = static_cast<float>(gState.place.turn) * 360.0f / 4096.0f;
         bool hips = gState.place.by_hips != 0;
 
@@ -871,16 +1181,19 @@ class MoveViewerWindow : public Ship::GuiWindow {
         if (ImGui::SliderFloat("Facing", &turn, 0.0f, 359.0f, "%.0f degrees")) {
             gState.place.turn = static_cast<int32_t>(turn * 4096.0f / 360.0f + 0.5f) & 0xFFF;
         }
+        ImGui::SliderFloat("Higher", &gState.place.rise, -150.0f, 150.0f, "%.1f");
         if (ImGui::Checkbox("From the hips", &hips)) {
             gState.place.by_hips = hips ? 1 : 0;
         }
         ImGui::SameLine();
         if (ImGui::Button("As the game places it")) {
-            gState.place = PlaceOf(gState.entry);
+            gState.place = PlaceOf(gState.entry, gState.step, gState.loaded, &gState.placeHow);
         }
     }
 
     ImGuiTextFilter mFilter;
+    uint16_t mWhereMove = MOVE_VIEWER_NO_MOVE; // the move mWhere is for
+    std::vector<std::pair<uint16_t, uint16_t>> mWhere; // the profiles and entries that hold it
 };
 
 } // namespace

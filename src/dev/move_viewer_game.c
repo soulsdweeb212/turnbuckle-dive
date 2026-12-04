@@ -728,7 +728,8 @@ typedef struct {
 static Step sStep;
 
 static int same_place(const MoveViewerPlace *a, const MoveViewerPlace *b) {
-    return a->by_hips == b->by_hips && a->forward == b->forward && a->side == b->side && a->turn == b->turn;
+    return a->by_hips == b->by_hips && a->forward == b->forward && a->side == b->side && a->turn == b->turn &&
+           a->rise == b->rise;
 }
 
 /* At the start of new animations: the doer's hips over the middle (0, 0) at frame 0, facing +x... (heading 0x400),
@@ -761,6 +762,7 @@ static void start_step(const MoveViewerScene *s, int pair) {
     hips_from(1, &at, recv);
     ahead(0x400, s->place.forward, s->place.side, rel);
     sStep.start[1] = at;
+    sStep.start[1].y = s->place.rise;
     if (s->place.by_hips) {
         sStep.start[1].x = rel[0] - recv[0];
         sStep.start[1].z = rel[1] - recv[1];
@@ -927,6 +929,50 @@ int move_viewer_entry_filled(int entry) {
         }
     }
     return 0;
+}
+
+int move_viewer_entry_words(int entry, uint32_t words[6]) {
+    if (!move_viewer_entry_filled(entry)) {
+        return 0;
+    }
+    memcpy(words, sTable + entry * 0x18, 0x18); /* the game's loader has put them in the PC's order (res_convert) */
+    return 1;
+}
+
+static uint16_t (*sMoveIds)[MOVE_VIEWER_SLOTS];
+
+const uint16_t (*move_viewer_move_ids(void))[MOVE_VIEWER_SLOTS] {
+    int p;
+    int e;
+
+    if (sMoveIds != NULL) {
+        return (const uint16_t (*)[MOVE_VIEWER_SLOTS])sMoveIds;
+    }
+    if (!sMade && !make_world()) {
+        return NULL;
+    }
+    sMoveIds = malloc(sizeof(uint16_t) * MOVE_VIEWER_PROFILES * MOVE_VIEWER_SLOTS);
+    if (sMoveIds == NULL) {
+        port_fatal("Move Viewer: no memory for the move ids");
+    }
+    for (p = 0; p < MOVE_VIEWER_PROFILES; p++) {
+        int32_t size;
+        uint32_t *words;
+
+        check_before();
+        enter();
+        words = (uint32_t *)load(MOVE_VIEWER_FIRST_PROFILE + 3u * (uint32_t)p + 1u, &size);
+        leave();
+        check_after();
+        for (e = 0; e < MOVE_VIEWER_SLOTS; e++) {
+            const uint32_t *w = words + e * 6;
+            int any = (e + 1) * 0x18 <= size && (w[0] | w[1] | w[2] | w[3] | w[4] | w[5]) != 0;
+
+            sMoveIds[p][e] = any ? (uint16_t)((w[5] >> 5) & 0xFFF) : MOVE_VIEWER_NO_MOVE;
+        }
+        free(words);
+    }
+    return (const uint16_t (*)[MOVE_VIEWER_SLOTS])sMoveIds;
 }
 
 int move_viewer_entry_animations(int entry, uint16_t *ids, int max) {

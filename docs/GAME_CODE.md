@@ -609,6 +609,31 @@ each is the last hit, and thirteen that do not grapple at all (bit 1 or 41: mana
 entries 0 to 6 are strikes. A label ending in "?" gives the likely meaning of an entry whose code has not been followed
 step by step. The directions are the pad's bits that the game adds to a move, as in the Move List.
 
+**Names.** The game has no names for its moves, but it gives each move a number of its own, its move id: the entry's
+`nameId` (a field of the Move List), the same in every profile that has the move. The same entry holds different moves
+in different profiles, and one move can be in several entries, so a name goes by the move id, not the entry: given
+once, it shows wherever the move is. Under the text about the entry, "Move" shows the move id of the entry shown, with
+a field for its name. "Move information", under the controls, has a field for notes, the entries of every profile that
+hold the move (choosing one shows it), and the move's values in this profile's table as the game unpacks them when the
+move starts (`src/dev/move_fields.h`, shared with the Move List, which says what each value does where the
+decompilation has shown it). The values are shown, not changed. The list shows a move's name before what the entry is,
+and the filter finds names too. The names and notes are kept in `td-move-info.json`, beside the settings file
+(`src/dev/move_info.cpp`), written when a field is left:
+
+```json
+{
+  "moves": {
+    "0x2BB": { "name": "the name you give it", "notes": "anything you want to keep about it" }
+  }
+}
+```
+
+The file can also be changed by hand while the game runs: the viewer reads it again within a second of a change. It
+keeps any other key the file has as it is, and leaves out a move left with nothing in it. When the file cannot be read
+(a comma out of place, say), the window says so, shows no names and never writes the file, so that nothing in it is
+lost. The file holds only the user's own text; deleting it takes every name away. The test `move_info`
+(`tests/move_info/main.cpp`) checks the file's reading and writing.
+
 **What the two play.** An entry's animations are its part of the profile's animation list: `D_80030570` gives each
 entry's first value in the list, and the game's animation id is the list's value plus 0x110B, as in the Move List. In
 a grapple, a counter, a hold (entries 0x0EF to 0x10F), a grapple of an opponent on the turnbuckle (0x078 and 0x079)
@@ -619,16 +644,47 @@ strike, a taunt, a dive, a move from the top turnbuckle) is one wrestler's: only
 of its animations is one step of the move. Before an entry is chosen, and after Stop, the first stand-in stands in the
 profile's pose of the menus (entry 0x0BB).
 
-**Where the second one stands.** When a move between two wrestlers starts, the game puts them in a set place against
-each other, and the viewer puts the stand-ins the same way, from places measured in matches (`PlaceOf`): in front,
-facing each other with their hips 77.4 apart (in the game's units); from behind (entries 0x03D to 0x043, and 0x079),
-the second one's hips 24 ahead of the first one's, facing the same way; in the reversals of a grapple from behind
-(0x044 and 0x045), 24.7 behind; on the ground (0x0C4 to 0x0CB), the one lying down 130 or 150 from where the first one
-stands, lying one way or the other (in a reversal the one lying down is the first). The place for 0x0CA is a guess,
-because no measured match showed it. "Second wrestler's place", under the controls, moves the second one for the entry
-shown: ahead, aside, which way it faces, and whether its hips or its position (the point the game keeps for a
-wrestler) go to that place. "As the game places it" puts it back. It is not saved: the next entry starts from the
+Two kinds of entry play differently in the game than step after step. In a hold, the steps after the first are its
+endings: the holder's code (`func_800CBE28`) plays the hold, then one ending, the second step unless the hold ends
+otherwise (the third and fourth come with other signals between the two), and the held one's code (`func_800CA758`)
+plays the ending that goes with it; the text about the entry says so. A double team (0x08A to 0x08C) has three animations, one
+for each of three wrestlers: the first two play together, the two who team up, side by side; the third (it seems the
+one they team up on) plays alone as the next step.
+
+**Where the second one stands.** In a move between two wrestlers the game puts the two in a set place against each
+other, and the place belongs to the move: the same move id puts the two in the same place, whichever profile has it,
+within a unit or two. The viewer puts the stand-ins where the game does, from a table measured in matches,
+`src/dev/move_places.inc`, which `tools/move_places.py` makes:
+
+- It plays 414 matches of up to 10 minutes with the developer match, without a window: the computer plays every
+  wrestler profile against others, alone and in battle royals, and in some matches against the random pad bot, which
+  tries moves the computer seldom picks. Each match's wrestler log is measured and deleted at once.
+- In each log it finds every step of a paired move (one wrestler starts the first, third ... animation of an entry, and
+  another starts the one after it within 3 frames) and notes where the second one's root is from the first one's (the
+  root is the point the game poses a wrestler from, its position): ahead along the way the first one faces, aside,
+  which way the second one faces, and how much higher it stands. It takes them at the last of frames 0, 4, 8 and 14 of
+  the step that both still play. The two keep their place through a step, except in a few moves where the game slides
+  one of them into place during the first frames (catching a runner, the counters to strikes), and the place they
+  slide to is the one their animations are made for.
+- The table has, for each move id and step that the matches played, the median of its steps, and for each entry and
+  step, the median of its moves.
+
+The viewer takes the place of the move shown in the step shown; for a step the matches did not see, the latest step
+before it that they saw; for a move no match played, the median of the entry's moves, then that of another entry of
+the same kind (the reversals of one grapple, say); and for an entry no match played at all (among them the grapples of
+an opponent on the turnbuckle, 0x078 and 0x079), the older estimates from the hips (`EstimatedPlace`). The matches saw
+the second step of most holds and seldom the others, its other endings; that is right for them too, because neither
+wrestler's code moves its root (`func_800D427C` with mode 0 and 6) when an ending starts, so every ending starts where
+the hold has put the two. The run of 2026-12-04 measured
+12,663 steps; its table has 620 steps of moves, and the moves it played are those of 82 % of the profiles' grapple
+entries, 94 % of their holds and 69 % of their counters. "Second wrestler's place", under the controls, says where the
+place shown comes from, and moves the second one: ahead, aside, which way it faces, how much higher, and whether its
+hips or its root go to that place. "As the game places it" puts it back. It is not saved: the next step starts from the
 game's place again.
+
+To make the table again, after a change to the game's code that could move the wrestlers, build the debug preset and
+run, from the repository folder, `python3 tools/move_places.py ROM build/debug/turnbuckle-dive` (about six minutes; the
+tool's first lines say more). It writes `src/dev/move_places.inc`.
 
 **Playing.** The viewer counts the frames itself, one frame of the animation for each frame of the game at the normal
 speed (30 a second), so it plays the same on every screen, with the game paused too. Pause and Play stop and go on;
@@ -673,8 +729,9 @@ in, these switches of the port are on:
   never given one of the viewer's.
 - Graphics: the game's code hands each finished list of drawing commands to the port as a graphics task; the viewer's
   go to the viewer's own list, not into the game's frame (`port_gfx_divert`, `src/game_sdk.c`).
-- Loads: the viewer loads the profile's move table and animation list, and the stand-ins' models and textures, with the
-  game's loader, but they are not counted as the game's loads (`port_res_quiet`, `src/port.c`), so the developer
+- Loads: the viewer loads the profile's move table and animation list, the stand-ins' models and textures, and once,
+  for "Move information", the move tables of all 75 profiles, with the game's loader, but they are not counted as the
+  game's loads (`port_res_quiet`, `src/port.c`), so the developer
   match's resource log and load count are what they would be without the viewer.
 - The game trace, in the trace build, notes nothing (`game_trace_pause`; `docs/TESTING.md`, "The game trace"). The
   viewer's own file is compiled there without the trace's call at the start of each function (`CMakeLists.txt`), so

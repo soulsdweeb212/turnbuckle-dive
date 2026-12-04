@@ -808,12 +808,21 @@ if(TD_BUILD_HELLO)
     td_strict(test_graphics_settings)
     add_test(NAME graphics_settings COMMAND test_graphics_settings)
 
+    # The Move Viewer's file of move information (src/dev/move_info.h), td-move-info.json, written in a folder of the
+    # test's own (SHIP_HOME): no window needed (tests/move_info/main.cpp says what it checks).
+    add_executable(test_move_info tests/move_info/main.cpp src/dev/move_info.cpp)
+    target_link_libraries(test_move_info PRIVATE td_window)
+    td_strict(test_move_info)
+    file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/move_info_home)
+    add_test(NAME move_info COMMAND test_move_info)
+    set_tests_properties(move_info PROPERTIES ENVIRONMENT "SHIP_HOME=${CMAKE_CURRENT_BINARY_DIR}/move_info_home")
+
     if(TARGET td_game_all)
         # The developer match's window, the Match Inspector (src/dev/inspector.cpp): turnbuckle-dive --dev-match opens
         # it unless --headless is given, and the splash screen before the developer boot (src/splash.cpp). They need
         # LibUltraShip, so they come with td_window.
         target_sources(turnbuckle-dive PRIVATE src/dev/inspector.cpp src/dev/move_list.cpp src/dev/move_viewer.cpp
-            src/dev/player_console.cpp src/dev/costume_colours.cpp
+            src/dev/move_info.cpp src/dev/player_console.cpp src/dev/costume_colours.cpp
             src/dev/extra_characters_window.cpp
             src/dev/sound_test.cpp src/dev/sound_player.cpp src/audio/sound_output.cpp src/splash.cpp)
         target_link_libraries(turnbuckle-dive PRIVATE td_window)
