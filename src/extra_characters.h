@@ -103,6 +103,12 @@ int extra_head_donor(int i, uint16_t *id, char *name, int size);
  * game_name (empty before the game's variables are loaded); 0 for any other character. */
 int extra_stand_in(uint16_t id, const char **who, char *game_name, int size);
 
+/* A name saved before the port renamed a stand-in: Turnbuckle Dive 0.2.0 saved 0x905's name as the game's, "<Woman>",
+ * and the window would give it back over the port's Trucker. The window passes each character it reads from its file;
+ * for such a name this gives the port's instead, and the costume names that came from the old one (a name the player
+ * gave a costume stays), and returns 1. Returns 0, and changes nothing, for any other name. */
+int extra_saved_name(uint16_t id, ExtraCharacter *data);
+
 /* Checks a name, height or weight before it reaches the game, whose name buffers have fixed sizes: 0 when it fits,
  * else a message that says why not. A name needs 1 to 24 characters in its long name and 1 to 10 in its short name
  * (between < and >); a height or weight 1 to 8 characters. Only the characters the game's font has: space to ~. */

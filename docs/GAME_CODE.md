@@ -817,8 +817,10 @@ Ted Debisas and 0x807 James Bandenderg wear Vincent's head, 0x903 Jackreen is th
 trench coat, 0x904 Sister Sherri is Sting (his heads, profile, moves and animations), and 0x905 Woman is the intro's
 truck driver. The window puts a * after their names wherever it lists them, and says who each one is (in a note under
 its name, and when the pointer rests on it in a list): `extra_stand_in` in `src/extra_characters.c`. They keep the
-game's names, but for the truck driver, whose default name is Trucker. A name saved before (in
-`td-extra-characters.json`) stays as it was saved: "Back to the defaults" gives the new one.
+game's names, but for the truck driver, whose default name is Trucker. Turnbuckle Dive 0.2.0 saved its name as the
+game's `<Woman>` in `td-extra-characters.json` when the player changed anything about it; when the window reads that
+name from the file it gives Trucker instead, with the costume names that came from it (`extra_saved_name`), so the
+player never needs to know. A name the player gave a costume stays.
 
 Its checkbox turns the places on or off; off, every page is the original's. Each of the ten places has a list to pick
 its character, or none. A character can have one place, and a page's places fill from the top. The settings file keeps

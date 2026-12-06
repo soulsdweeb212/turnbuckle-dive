@@ -83,13 +83,14 @@ static const u16 kCandidates[EXTRA_CANDIDATES] = {
 static const struct {
     u16 id;
     const char *name; /* the port's name for it, as a name text, or NULL to keep the game's */
+    const char *game; /* for one the port renames, the game's name text, which a file saved before 0.2.1 holds */
     const char *who;  /* what it is */
 } kStandIns[] = {
-    { 0x806, NULL, "wears Vincent's head" },
-    { 0x807, NULL, "wears Vincent's head" },
-    { 0x903, NULL, "is the intro's Sting, in white face paint and a trench coat, with a bat" },
-    { 0x904, NULL, "is Sting: his heads, his profile, moves and animations" },
-    { 0x905, "<Trucker>", "is the truck driver of the intro" },
+    { 0x806, NULL, NULL, "wears Vincent's head" },
+    { 0x807, NULL, NULL, "wears Vincent's head" },
+    { 0x903, NULL, NULL, "is the intro's Sting, in white face paint and a trench coat, with a bat" },
+    { 0x904, NULL, NULL, "is Sting: his heads, his profile, moves and animations" },
+    { 0x905, "<Trucker>", "<Woman>", "is the truck driver of the intro" },
 };
 
 static int stand_in_index(int id) {
@@ -494,6 +495,31 @@ int extra_stand_in(uint16_t id, const char **who, char *game_name, int size) {
         extra_long_name((const char *)own->name, game_name, size);
     } else if (size > 0) {
         game_name[0] = '\0';
+    }
+    return 1;
+}
+
+int extra_saved_name(uint16_t id, ExtraCharacter *data) {
+    int s = stand_in_index(id);
+    char from[EXTRA_TEXT];
+    int v;
+
+    if (s < 0 || kStandIns[s].game == NULL || strcmp(data->name, kStandIns[s].game) != 0) {
+        return 0;
+    }
+    snprintf(data->name, EXTRA_TEXT, "%s", kStandIns[s].name);
+    for (v = 0; v < 4 && data->has_costumes; v++) {
+        ExtraCostume *k = &data->costumes[v];
+
+        /* A costume keeps a name the player gave it in the game's Costume Change menu. */
+        extra_long_name(kStandIns[s].game, from, sizeof(from));
+        if (strcmp(k->name, from) == 0) {
+            extra_long_name(kStandIns[s].name, k->name, sizeof(k->name));
+        }
+        short_name_of(kStandIns[s].game, from, sizeof(from));
+        if (strcmp(k->short_name, from) == 0) {
+            short_name_of(kStandIns[s].name, k->short_name, sizeof(k->short_name));
+        }
     }
     return 1;
 }

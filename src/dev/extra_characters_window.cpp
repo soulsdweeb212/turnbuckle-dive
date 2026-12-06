@@ -256,6 +256,13 @@ void LoadFile() {
             }
             c.has_costumes = ok ? 1 : 0;
         }
+        if (extra_saved_name(static_cast<uint16_t>(id), &c)) {
+            char name[EXTRA_TEXT];
+
+            extra_long_name(c.name, name, sizeof(name));
+            std::printf("extra characters: %s's name in %s was the game's, saved before Turnbuckle Dive renamed it; "
+                        "it is %s now\n", key.c_str(), ExtraFilePath().c_str(), name);
+        }
         extra_character_set(static_cast<uint16_t>(id), &c);
     }
 }
