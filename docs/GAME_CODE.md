@@ -888,11 +888,14 @@ and whose head number the new list lacks takes the first head, as the game does 
 The Profile Move Editor (`src/dev/profile_move_editor.cpp`; F1, Enhancements, Profile Move Editor) changes the moves of
 profile 0x1C7, the one only character 0x20A (Giant-Stinger) fights with, so no other wrestler of the game changes. Extra
 Characters puts him on a select page, and a manager or valet that borrows his moves gets them too. Each entry of 0x1C7's
-move table that starts a move can be given the move another profile has in the same entry: the window lists the
-grapples, strikes, turnbuckle moves and dives, and with "All moves" the taunts, poses and counters as well. Each row
-shows the entry, what it is (the Move Viewer's table, `src/dev/move_entries.h`), the move it holds now, with a field for
-its name and its move id beside it, and under "From" where that move comes from: "Its own", or a profile with the
-characters that fight with it. The list under "From" offers only the profiles whose move 0x1C7 can take. "Show" plays
+move table that starts a move can be given the move another profile has in the same entry, or in another entry of the
+same kind (below, "Which entry takes which move"): the window lists the grapples, strikes, turnbuckle moves and dives,
+and with "All moves" the taunts, poses and counters as well. Each row shows the entry, what it is (the Move Viewer's
+table, `src/dev/move_entries.h`), the move it holds now, with a field for its name and its move id beside it, and under
+"From" where that move comes from: "Its own", a profile with the characters that fight with it, or that and the entry
+it comes from when it is another one. The list under "From" offers only the moves 0x1C7 can take there: when the entry
+has others of its kind, each has a heading, the row's own entry first, and the field at the top finds a profile, a move
+or an entry by what is typed. "Show" plays
 the entry in the Move Viewer, which loads 0x1C7 again after each change and says which entries are copies; the viewer
 only shows, it changes no move. The names are the Move Viewer's (above, "Names"), kept by move id in
 `td-move-info.json`, so a name given in either window shows in both, and in every entry that holds the move; each window
@@ -900,21 +903,47 @@ takes its copy of a name again when the other changes it (`MoveInfoChanges`). "P
 its own move back. A change shows from the next match: the game loads a wrestler's moves when a match starts
 (`loadPlayerResourceSet`).
 
+Which entry takes which move (`kGroups` in `src/move_set.c`): the entries started in the same place and the same way,
+told apart only by strength, button or direction, take each other's moves, from any profile. The game's own profiles
+already have the same moves in different entries of most groups (checked in the ROM, 2026-12-05).
+
+- Front grapples with reversals: weak B, strong A and strong B, each with or without up or down (0x003, 0x008, 0x00D,
+  0x012, 0x017, 0x01C, 0x021, 0x026, 0x02B). Each comes with its four reversals, so the move's reversals come too.
+- Front grapples, weak A (0x000, 0x001, 0x002): they have no reversal entries, so they take only each other's moves.
+- Grapples from behind (0x03D to 0x040); catches of a running opponent (0x047, 0x04B, 0x04F, 0x053); grapples off the
+  ropes (0x05A, 0x05F, 0x064, 0x069); across the ropes with the opponent on the apron (0x07C, 0x07D), and from the
+  apron (0x080, 0x081).
+- Strikes close (0x093, 0x094), far (0x095, 0x096), and at an opponent off the ropes (0x097, 0x098); strong strikes
+  (0x09D, 0x09F) and running strikes (0x0A1, 0x0A3, 0x0A5), each with the counter done to it; strikes on a downed
+  opponent, lying either way (0x0AF, 0x0B0).
+- From the top rope onto a standing opponent, in the ring or to the floor (0x0D1, 0x0D8), and onto a downed one (0x0D5,
+  0x0D9); running dives to the floor (0x0DA, 0x0DB); from the top rope onto an opponent a partner holds (0x0E8, 0x0E9).
+- With "All moves": the reversals of grapples from behind (0x044, 0x045), catching a kick and following up (0x09B,
+  0x09C), and the taunts, poses and victory (0x0BC, 0x0BD, 0x0BE, 0x0C3).
+- Every other entry takes only the move of the same entry. A special takes only the same special of another profile:
+  in front, from behind, catching a runner, off the ropes, off the top rope or from the apron (no move of the game is
+  in two of them, and a special gives its move to no other entry). So do the grapples of a downed opponent (by side and
+  which way it lies), a turnbuckle grapple in front or from behind, and the entries whose place or way no other shares.
+- Two entries trade only when they have the same shape: as many entries in the move, each with as many animations
+  (`move_set_fits`, from `D_80030570`).
+
 What comes with a move (`src/move_set.c`):
 
 - A move is a group of entries. After a front grapple come the four entries the receiver reverses it with (the
   receiver's profile picks one, `func_800A8D14`), before a catch comes its reach, after a strong strike the counter
   done to it, and so on. The whole group is copied, each entry with its animations from the source's animation list
-  (`D_80030570` says where each entry's animations start, the same in every profile).
+  (`D_80030570` says where each entry's animations start, the same in every profile), the source's first entry into the
+  first of the entry's own group, and so on.
 - A move that leads into a hold names the hold (`unk3A7`: one of the hold entries 0x0EF to 0x10F). The hold comes too:
   into the same hold entry when 0x1C7 does not need it, else into the first one 0x1C7 does not need, and the move's
   link is changed to name it. 0x1C7 needs a hold entry that one of its own moves still leads into. Two given moves
   from one profile that lead into one hold share a single copy.
 - Refused, with the reason shown in red: a move whose hold finds no free hold entry; any move of a manager's or a
   valet's profile, whose entries hold other moves; a strong B grapple of a profile whose B grapples make a combo, as
-  0x1C7's do not; an entry the other profile leaves empty.
+  0x1C7's do not, into any entry; an entry the other profile leaves empty; a move of an entry the entry does not take
+  (above), which only a file changed by hand can ask for.
 - Nothing else of the move changes: its power, damage and the rest are the other profile's. A move that goes on into
-  another one when it ends (`moveCode`) goes on into 0x1C7's own move in that entry, as the game names an entry there,
+  another one when it ends (`moveCode`) goes on into 0x1C7's own move in the entry the game names, as it names an entry,
   not a move.
 
 How it reaches the game: the game's loader calls `port_res_loaded` (`src/port.c`) with every resource it loads, and
@@ -930,12 +959,13 @@ each change:
 ```json
 {
   "profiles": {
-    "0x1C7": { "moves": { "0x012": { "from": "0x137" } } }
+    "0x1C7": { "moves": { "0x012": { "from": "0x137" }, "0x003": { "from": "0x137", "entry": "0x017" } } }
   }
 }
 ```
 
-Each key under `moves` is an entry of 0x1C7, and `from` the profile its move comes from. The port reads it as it
+Each key under `moves` is an entry of 0x1C7, `from` the profile its move comes from, and `entry` that profile's entry,
+written only when it is not the key's (a file of v0.2.0, with no `entry`, keeps its meaning). The port reads it as it
 starts; a change it cannot make is left out (the console says why, and the window shows it in red), and that entry
 keeps 0x1C7's own move. Deleting the section gives 0x1C7 its own moves back. The test `move_set`
 (`tests/test_move_set.c`) checks the copies, the holds and the refusals with made-up profiles, and `extra_file`

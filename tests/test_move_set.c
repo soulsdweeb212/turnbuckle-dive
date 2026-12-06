@@ -10,10 +10,15 @@
  *   kept), and 0x012 and 0x013 name those entries;
  * - giving 0x017 the move of 0x12B too: both lead into the one copy of hold 4, now in entry 4;
  * - putting each one back gives back 0x1C7's own tables;
+ * - which entries can take which entry's move (move_set_fits, move_set_group): a front grapple any front grapple's with
+ *   reversals, a weak A front grapple only a weak A one's, a special only the same special's, and no two entries whose
+ *   animations differ in number; giving 0x003 the move of 0x12B's 0x012 copies 0x012 to 0x016 into 0x003 to 0x007,
+ *   with their holds;
  * - what cannot be given is refused and changes nothing: a combo profile's strong B grapple, a manager's move, an entry
  *   with no move, an entry that comes with another one's move, a hold, 0x1C7's own move, a number that is no profile,
  *   and a move whose hold finds no free hold entry;
- * - a set read from a file (move_set_add) leaves out what cannot be given and makes the rest;
+ * - a set read from a file (move_set_add) leaves out what cannot be given, a move of another kind of entry too, and
+ *   makes the rest;
  * - what the editor is shown: the move ids of a profile's entries, and which moves can be offered;
  * - with nothing to read (the game not running from its archive), no move can be given.
  * It prints "FAIL" and a reason for each check that does not hold, and ends with exit code 1 when one did not. */
@@ -240,17 +245,17 @@ int main(void) {
     check(move_set_move_id(SOURCE, 0x012, &move) && move == 0x013, "0x12B's entry 0x012 holds move 0x013");
     check(!move_set_move_id(SOURCE, 0x0BB, &move), "0x12B's entry 0x0BB holds no move");
     check(!move_set_move_id(0x12E, 0x012, &move), "a profile that cannot be read holds no move");
-    check(move_set_check(0x012, SOURCE) == NULL, "0x12B's 0x012 is offered");
-    check(move_set_check(0x021, COMBO) != NULL && move_set_check(0x026, MANAGER) != NULL &&
-              move_set_check(0x0BB, SOURCE) != NULL && move_set_check(0x013, SOURCE) != NULL &&
-              move_set_check(0x012, TARGET) != NULL && move_set_check(0x012, 0x12E) != NULL,
+    check(move_set_check(0x012, SOURCE, 0x012) == NULL, "0x12B's 0x012 is offered");
+    check(move_set_check(0x021, COMBO, 0x021) != NULL && move_set_check(0x026, MANAGER, 0x026) != NULL &&
+              move_set_check(0x0BB, SOURCE, 0x0BB) != NULL && move_set_check(0x013, SOURCE, 0x013) != NULL &&
+              move_set_check(0x012, TARGET, 0x012) != NULL && move_set_check(0x012, 0x12E, 0x012) != NULL,
           "what cannot be given is not offered");
 
     load(words, list);
     check(same_as(words, list, target), "with no change, 0x1C7's tables load as they are");
 
     changes = move_set_changes();
-    check(move_set_put(0x012, SOURCE) == NULL, "0x012 can be given 0x12B's move");
+    check(move_set_put(0x012, SOURCE, 0x012) == NULL, "0x012 can be given 0x12B's move");
     check(move_set_changes() != changes, "a change is counted");
     load(words, list);
     for (e = 0x012; e <= 0x016; e++) {
@@ -268,9 +273,9 @@ int main(void) {
     check(same_entry(words, list, HOLD + 4, target, HOLD + 4) && same_entry(words, list, HOLD + 5, target, HOLD + 5),
           "hold entries 4 and 5 are 0x1C7's own");
     check(origin_is(0x011, 0, 0, 0) && origin_is(0x017, 0, 0, 0), "the other entries are 0x1C7's own");
-    check(move_set_from(0x012) == SOURCE && move_set_count() == 1, "the set has one change, 0x012 from 0x12B");
+    check(move_set_from(0x012, NULL) == SOURCE && move_set_count() == 1, "the set has one change, 0x012 from 0x12B");
 
-    check(move_set_put(0x017, SOURCE) == NULL, "0x017 can be given 0x12B's move as well");
+    check(move_set_put(0x017, SOURCE, 0x017) == NULL, "0x017 can be given 0x12B's move as well");
     load(words, list);
     check(hold_of(words, 0x012) == 4 && hold_of(words, 0x017) == 4, "0x012 and 0x017 lead into one copy of hold 4");
     check(hold_of(words, 0x013) == 3, "0x013's hold goes into entry 3, freed by 0x017");
@@ -278,55 +283,121 @@ int main(void) {
           "hold entries 4 and 3 are 0x12B's holds 4 and 5");
     check(same_entry(words, list, HOLD + 10, target, HOLD + 10), "hold entry 10 is 0x1C7's own again");
 
-    check(move_set_put(0x012, 0) == NULL, "0x012 can have its own move back");
+    check(move_set_put(0x012, 0, 0x012) == NULL, "0x012 can have its own move back");
     load(words, list);
     check(same_entry(words, list, 0x012, target, 0x012) && hold_of(words, 0x012) == 3, "0x012 is 0x1C7's own again");
     check(hold_of(words, 0x017) == 4 && same_entry(words, list, HOLD + 4, source, HOLD + 4),
           "0x017 still leads into 0x12B's hold 4");
-    check(move_set_put(0x017, 0) == NULL && move_set_count() == 0, "0x017 can have its own move back");
+    check(move_set_put(0x017, 0, 0x017) == NULL && move_set_count() == 0, "0x017 can have its own move back");
     load(words, list);
     check(same_as(words, list, target), "with every move put back, 0x1C7's tables load as they are");
 
-    check(move_set_put(0x021, COMBO) != NULL, "a combo profile's strong B grapple is refused");
-    check(move_set_put(0x026, MANAGER) != NULL, "a manager's move is refused");
-    check(move_set_put(0x0BB, SOURCE) != NULL, "an entry with no move is refused");
-    check(move_set_put(0x013, SOURCE) != NULL, "a reversal on its own is refused");
-    check(move_set_put(0x030, SOURCE) != NULL, "a combo's entry is refused");
-    check(move_set_put(HOLD + 2, SOURCE) != NULL, "a hold on its own is refused");
-    check(move_set_put(0x012, TARGET) != NULL, "0x1C7's own move as a source is refused");
-    check(move_set_put(0x012, 0x12C) != NULL, "a number that is no profile is refused");
+    check(move_set_put(0x021, COMBO, 0x021) != NULL, "a combo profile's strong B grapple is refused");
+    check(move_set_put(0x026, MANAGER, 0x026) != NULL, "a manager's move is refused");
+    check(move_set_put(0x0BB, SOURCE, 0x0BB) != NULL, "an entry with no move is refused");
+    check(move_set_put(0x013, SOURCE, 0x013) != NULL, "a reversal on its own is refused");
+    check(move_set_put(0x030, SOURCE, 0x030) != NULL, "a combo's entry is refused");
+    check(move_set_put(HOLD + 2, SOURCE, HOLD + 2) != NULL, "a hold on its own is refused");
+    check(move_set_put(0x012, TARGET, 0x012) != NULL, "0x1C7's own move as a source is refused");
+    check(move_set_put(0x012, 0x12C, 0x012) != NULL, "a number that is no profile is refused");
     check(move_set_count() == 0, "a refused move changes nothing");
-    check(move_set_put(0x003, COMBO) == NULL && move_set_put(0x003, 0) == NULL,
+    check(move_set_put(0x003, COMBO, 0x003) == NULL && move_set_put(0x003, 0, 0x003) == NULL,
           "a combo profile's other grapples can be given");
+
+    /* Another entry's move, of the same kind and shape. */
+    {
+        static int16_t uneven[ENTRIES];
+        uint16_t group[16];
+        uint16_t from = 0;
+        int lead = -1, entry = -1;
+
+        check(move_set_fits(0x003, 0x012) && move_set_fits(0x02B, 0x003) && move_set_fits(0x047, 0x04F),
+              "a front grapple takes any front grapple's move with reversals, a catch any catch's");
+        check(move_set_fits(0x000, 0x002) && !move_set_fits(0x000, 0x003) && !move_set_fits(0x003, 0x000),
+              "a weak A front grapple takes only a weak A front grapple's move, and gives the others none");
+        check(move_set_fits(0x03A, 0x03A) && !move_set_fits(0x03A, 0x041) && !move_set_fits(0x03A, 0x012) &&
+                  !move_set_fits(0x012, 0x03A) && !move_set_fits(0x06E, 0x069) && !move_set_fits(0x057, 0x053),
+              "a special takes only the same special's move, and gives the others none");
+        check(!move_set_fits(0x0C4, 0x0C6) && !move_set_fits(0x003, 0x05A) && !move_set_fits(0x012, 0x013) &&
+                  !move_set_fits(0x013, 0x012),
+              "no move of another place, or of an entry that is no move's own");
+        check(move_set_group(0x012, group, 16) == 9 && group[0] == 0x012 && group[1] == 0x003 && group[8] == 0x02B,
+              "0x012's group: itself first, then the other eight front grapples with reversals");
+        check(move_set_group(0x03A, group, 16) == 1 && group[0] == 0x03A, "a special's group is itself alone");
+        check(move_set_group(0x013, group, 16) == 0, "a reversal has no group");
+        memcpy(uneven, g_first, sizeof uneven);
+        uneven[0x0DC]++; /* 0x0DB has three animations, 0x0DC one */
+        move_set_start(uneven);
+        check(!move_set_fits(0x0DA, 0x0DB) && move_set_fits(0x0D1, 0x0D8),
+              "two entries of a group with animations in different numbers do not trade");
+        move_set_start(g_first);
+        check(move_set_fits(0x0DA, 0x0DB), "with the same numbers they do");
+
+        check(move_set_check(0x003, SOURCE, 0x012) == NULL, "0x12B's 0x012 is offered for 0x003");
+        check(move_set_check(0x003, COMBO, 0x021) != NULL && move_set_check(0x021, COMBO, 0x012) == NULL,
+              "a combo profile's strong B grapple is offered for no entry, its strong A grapple for a strong B one");
+        check(move_set_check(0x000, SOURCE, 0x003) != NULL && move_set_check(0x03A, SOURCE, 0x012) != NULL,
+              "a B grapple is not offered for a weak A grapple, nor a grapple for a special");
+        check(move_set_put(0x000, SOURCE, 0x003) != NULL && move_set_put(0x03A, SOURCE, 0x012) != NULL &&
+                  move_set_count() == 0,
+              "they are refused and change nothing");
+
+        check(move_set_put(0x003, SOURCE, 0x012) == NULL, "0x003 can be given 0x12B's 0x012");
+        load(words, list);
+        for (e = 0; e <= 4; e++) {
+            check(same_entry(words, list, 0x003 + e, source, 0x012 + e), "0x003 to 0x007 are 0x12B's 0x012 to 0x016");
+            check(origin_is(0x003 + e, SOURCE, 0x012 + e, 0x003), "0x003 to 0x007 say where they come from");
+        }
+        check(hold_of(words, 0x003) == 0 && same_entry(words, list, HOLD, source, HOLD + 4),
+              "0x003 leads into hold entry 0, which 0x1C7's 0x003 alone used, now 0x12B's hold 4");
+        check(hold_of(words, 0x004) == 10 && same_entry(words, list, HOLD + 10, source, HOLD + 5),
+              "0x004 leads into hold entry 10, 0x12B's hold 5");
+        check(same_entry(words, list, 0x012, target, 0x012) && hold_of(words, 0x012) == 3 &&
+                  same_entry(words, list, HOLD + 3, target, HOLD + 3),
+              "0x012 is 0x1C7's own, with its own hold");
+        check(move_set_from(0x003, &entry) == SOURCE && entry == 0x012, "the set says 0x003 comes from 0x12B's 0x012");
+        move_set_get(0, &lead, &from, &entry);
+        check(lead == 0x003 && from == SOURCE && entry == 0x012, "and so does its change");
+        check(move_set_from(0x017, &entry) == 0 && entry == 0x017, "an entry not changed is its own");
+        check(move_set_put(0x003, 0, 0) == NULL && move_set_count() == 0, "0x003 can have its own move back");
+        load(words, list);
+        check(same_as(words, list, target), "and 0x1C7's tables load as they are");
+    }
 
     /* No hold entry left: every hold entry of 0x1C7 is filled, and its hold 0 is used by 0x008 as well as 0x003. */
     for (h = 0; h < HOLDS; h++) {
         fill(target, HOLD + h, -1);
     }
     fill(target, 0x008, 0);
-    check(move_set_put(0x003, SOURCE2) != NULL && move_set_count() == 0,
+    check(move_set_put(0x003, SOURCE2, 0x003) != NULL && move_set_count() == 0,
           "a move whose hold finds no free hold entry is refused");
     fill(target, 0x008, -1);
-    check(move_set_put(0x003, SOURCE2) == NULL, "with 0x003 alone using hold 0, its hold goes there");
+    check(move_set_put(0x003, SOURCE2, 0x003) == NULL, "with 0x003 alone using hold 0, its hold goes there");
     load(words, list);
     check(hold_of(words, 0x003) == 0 && same_entry(words, list, HOLD, &g_fakes[4], HOLD), "hold entry 0 is 0x134's");
     move_set_clear();
 
     /* A set read from a file: what cannot be given is left out. */
-    move_set_add(0x021, COMBO);
-    move_set_add(0x093, SOURCE);
+    move_set_add(0x021, COMBO, 0x021);
+    move_set_add(0x093, SOURCE, 0x093);
+    move_set_add(0x000, SOURCE, 0x003);
+    move_set_add(0x094, SOURCE, 0x093);
     load(words, list);
-    check(move_set_count() == 2, "both changes read from the file are kept in the set");
+    check(move_set_count() == 4, "the four changes read from the file are kept in the set");
     check(move_set_problem(0x021) != NULL && origin_is(0x021, 0, 0, 0), "the combo's grapple is left out");
+    check(move_set_problem(0x000) != NULL && origin_is(0x000, 0, 0, 0), "a B grapple for a weak A one is left out");
     check(move_set_problem(0x093) == NULL && same_entry(words, list, 0x093, source, 0x093) &&
               origin_is(0x093, SOURCE, 0x093, 0x093),
           "the strike is given");
+    check(move_set_problem(0x094) == NULL && same_entry(words, list, 0x094, source, 0x093) &&
+              origin_is(0x094, SOURCE, 0x093, 0x094),
+          "the same strike is given to the strike with a direction");
     move_set_clear();
     load(words, list);
     check(same_as(words, list, target), "after clearing, 0x1C7's tables load as they are");
 
     move_set_reader(read_none);
-    check(!move_set_readable() && move_set_put(0x012, SOURCE) != NULL && move_set_count() == 0,
+    check(!move_set_readable() && move_set_put(0x012, SOURCE, 0x012) != NULL && move_set_count() == 0,
           "with nothing to read, no move can be given");
 
     printf("%s\n", g_failures == 0 ? "move set: all checks passed" : "move set: some checks failed");

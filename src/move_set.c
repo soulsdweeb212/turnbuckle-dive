@@ -3,13 +3,15 @@
  * How the set is built (build), each time it changes and when the game first loads 0x1C7's tables after that:
  * 1. 0x1C7's own tables, and those of each profile a move comes from, are read from the game's archive and put in
  *    the PC's byte order (res_convert), as the game's loader does.
- * 2. Each change is checked: the source must be a wrestler's profile (not a manager's or valet's, whose entries are
+ * 2. Each change is checked: the source entry must be one the entry can take (move_set_fits: itself, or one of its
+ *    group of the same shape); the source must be a wrestler's profile (not a manager's or valet's, whose entries are
  *    other moves), with a move in that entry; a strong B grapple cannot come from a profile whose B grapples make a
- *    combo, as 0x1C7's do not.
+ *    combo, as 0x1C7's do not, into any entry.
  * 3. The holds. A hold 0x1C7 keeps is one that one of its own moves still leads into, or one that no move names. Each
  *    hold a given move leads into goes into the same hold entry when 0x1C7 does not keep that one, else into the
  *    first it does not keep. When none is left, that change is left out and the holds are given out again.
- * 4. The copies: each given move's entries and their animations, then each hold, then each move's link to its hold.
+ * 4. The copies: each given move's entries and their animations (the source move's first entry into the given entry's
+ *    move's first, and so on), then each hold, then each move's link to its hold.
  * The result is kept (g_table, g_list) and copied over 0x1C7's tables each time the game loads them
  * (move_set_loaded). */
 #include "move_set.h"
@@ -116,9 +118,50 @@ static const struct {
     { 0x0E7, 0x0EA },
 };
 
+/* Entries whose moves can trade: started in the same place and the same way, and told apart only by strength, button
+ * or direction. Each takes the move of any entry of its group, from any profile (move_set_fits checks that the two have
+ * the same shape, as a move is copied entry for entry). In most groups the game's own profiles already have the same
+ * moves in different entries (checked in the ROM, 2026-12-05), also where the description differs a little more: a
+ * downed opponent lying one way or the other, the top rope into the ring or to the floor. The weak A front grapples
+ * are a group of their own, as the only front grapples without reversals: they take only each other's moves, and give
+ * the others none (the user, 2026-12-05; no move of the game is in both). An entry in no group takes only the move of
+ * the same entry: a special takes only the same special (in front, from behind, catching a runner, off the ropes, off
+ * the top rope, from the apron), as the user asked (2026-12-05) and as the game's profiles never have one special's
+ * move in another; and so do the entries whose place or way no other shares: the grapples of a downed opponent (by side
+ * and which way it lies: no move of the game is in two of them), a turnbuckle grapple in front or behind, most
+ * counters, and so on. */
+typedef struct {
+    uint8_t count;
+    uint16_t lead[9];
+} Group;
+
+static const Group kGroups[] = {
+    { 3, { 0x000, 0x001, 0x002 } },                                     /* front grapples, weak, A */
+    { 9, { 0x003, 0x008, 0x00D, 0x012, 0x017, 0x01C, 0x021, 0x026, 0x02B } }, /* the others, with four reversals */
+    { 4, { 0x03D, 0x03E, 0x03F, 0x040 } },                              /* grapples from behind */
+    { 2, { 0x044, 0x045 } },                                            /* reversals of grapples from behind */
+    { 4, { 0x047, 0x04B, 0x04F, 0x053 } },                              /* catches of a running opponent */
+    { 4, { 0x05A, 0x05F, 0x064, 0x069 } },                              /* grapples off the ropes */
+    { 2, { 0x07C, 0x07D } },                                            /* across the ropes, opponent on the apron */
+    { 2, { 0x080, 0x081 } },                                            /* across the ropes, from the apron */
+    { 2, { 0x093, 0x094 } },                                            /* strikes, close */
+    { 2, { 0x095, 0x096 } },                                            /* strikes, far */
+    { 2, { 0x097, 0x098 } },                                            /* strikes at an opponent off the ropes */
+    { 2, { 0x09B, 0x09C } },                                            /* catching a kick and following up */
+    { 2, { 0x09D, 0x09F } },                                            /* strong strikes, with their counters */
+    { 3, { 0x0A1, 0x0A3, 0x0A5 } },                                     /* running strikes, with their counters */
+    { 2, { 0x0AF, 0x0B0 } },                                            /* strikes on a downed opponent */
+    { 4, { 0x0BC, 0x0BD, 0x0BE, 0x0C3 } },                              /* taunts, poses and the victory */
+    { 2, { 0x0D1, 0x0D8 } },                                            /* top rope, onto a standing opponent */
+    { 2, { 0x0D5, 0x0D9 } },                                            /* top rope, onto a downed opponent */
+    { 2, { 0x0DA, 0x0DB } },                                            /* running dives to the floor */
+    { 2, { 0x0E8, 0x0E9 } },                                            /* top rope, onto an opponent held */
+};
+
 typedef struct {
     uint16_t lead;
     uint16_t from;
+    uint16_t entry; /* the entry of `from` whose move it is */
 } Change;
 
 /* A profile's tables, in the PC's byte order. */
@@ -149,6 +192,7 @@ static Change g_changes[MAX_CHANGES];
 static int g_count;
 static uint32_t g_serial = 1;
 static const int16_t *g_first;
+static int g_first_ok; /* first_ok found g_first filled */
 static int32_t (*g_read)(uint32_t id, void *buf, int32_t size) = port_res_read;
 
 /* The set as last built: 0x1C7's table and list with the changes, where each entry comes from, and why a change is
@@ -193,6 +237,67 @@ int move_set_move(int entry, int *first, int *last) {
     return 1;
 }
 
+static const Group *group_of(int lead) {
+    size_t i;
+    int k;
+
+    for (i = 0; i < sizeof kGroups / sizeof kGroups[0]; i++) {
+        for (k = 0; k < kGroups[i].count; k++) {
+            if (kGroups[i].lead[k] == lead) {
+                return &kGroups[i];
+            }
+        }
+    }
+    return NULL;
+}
+
+static int first_ok(void);
+static int slice_length(int entry);
+
+int move_set_fits(int lead, int entry) {
+    const Group *g = group_of(lead);
+    int a, b, sa, sb, k;
+
+    if (!move_set_move(lead, &a, &b) || !move_set_move(entry, &sa, &sb)) {
+        return 0;
+    }
+    if (entry == lead) {
+        return 1;
+    }
+    if (g == NULL || g != group_of(entry) || b - a != sb - sa || lead - a != entry - sa || !first_ok()) {
+        return 0;
+    }
+    for (k = 0; k <= b - a; k++) {
+        if (slice_length(a + k) != slice_length(sa + k)) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+int move_set_group(int lead, uint16_t *out, int max) {
+    const Group *g;
+    int n = 0, k;
+
+    if (lead < 0 || move_set_lead(lead) != lead) {
+        return 0;
+    }
+    if (max > 0) {
+        out[0] = (uint16_t)lead;
+    }
+    n = 1;
+    g = group_of(lead);
+    for (k = 0; g != NULL && k < g->count; k++) {
+        if (g->lead[k] != lead && move_set_fits(lead, g->lead[k])) {
+            if (n < max) {
+                out[n] = g->lead[k];
+            }
+            n++;
+        }
+    }
+    return n;
+}
+
 static int is_profile(unsigned p) {
     return p >= FIRST_PROFILE && p <= LAST_PROFILE && (p - FIRST_PROFILE) % 3 == 0;
 }
@@ -229,6 +334,9 @@ static int slice_length(int entry) {
 static int first_ok(void) {
     int e;
 
+    if (g_first_ok) {
+        return 1;
+    }
     if (g_first == NULL || g_first[MOVE_SET_ENTRIES - 1] <= 0) {
         return 0;
     }
@@ -240,7 +348,15 @@ static int first_ok(void) {
             return 0;
         }
     }
+    g_first_ok = 1; /* filled once as the game boots, and then the same */
     return 1;
+}
+
+/* Change c's entries: its move in 0x1C7 from *a to *b, and where the source's move starts, *sa. */
+static int span(const Change *c, int *a, int *b, int *sa) {
+    int sb;
+
+    return move_set_move(c->lead, a, b) && move_set_move(c->entry, sa, &sb) && sb - *sa == *b - *a;
 }
 
 static int read_tables(uint16_t profile, Tables *t) {
@@ -270,32 +386,35 @@ static Tables *find(Tables *const *sources, int n, uint16_t profile) {
     return NULL;
 }
 
-/* Why entry `lead` of 0x1C7 cannot be given profile `from`'s move (0: its own move back), whatever the tables hold,
- * or NULL. */
-static const char *misfit(int lead, uint16_t from) {
-    static char why[120];
+/* Why entry `lead` of 0x1C7 cannot be given the move of profile `from`'s entry `entry` (`from` 0: its own move back),
+ * whatever the tables hold, or NULL. */
+static const char *misfit(int lead, uint16_t from, int entry) {
+    static char why[160];
 
     if (lead < 0 || move_set_lead(lead) != lead) {
         snprintf(why, sizeof why, "entry 0x%03X is not a move's own entry", lead);
     } else if (from != 0 && (!is_profile(from) || from == MOVE_SET_PROFILE)) {
         snprintf(why, sizeof why, "0x%03X is not another profile", from);
+    } else if (from != 0 && !move_set_fits(lead, entry)) {
+        snprintf(why, sizeof why, "entry 0x%03X takes no move of entry 0x%03X, which is not of its kind and shape",
+                 lead, entry);
     } else {
         return NULL;
     }
     return why;
 }
 
-/* Why the move in entry `lead` of profile `profile` (ability bits `bits`, and whether the entry holds a move) cannot
+/* Why the move in entry `entry` of profile `profile` (ability bits `bits`, and whether the entry holds a move) cannot
  * be given to 0x1C7, or NULL. */
-static const char *refusal(uint16_t profile, uint64_t bits, int has_move, int lead) {
+static const char *refusal(uint16_t profile, uint64_t bits, int has_move, int entry) {
     static char why[120];
 
     if (bits & NO_GRAPPLES_BITS) {
         snprintf(why, sizeof why, "profile 0x%03X is a manager's or valet's, whose entries hold other moves", profile);
-    } else if ((lead == 0x021 || lead == 0x026 || lead == 0x02B) && (bits & COMBO_BIT)) {
+    } else if ((entry == 0x021 || entry == 0x026 || entry == 0x02B) && (bits & COMBO_BIT)) {
         snprintf(why, sizeof why, "profile 0x%03X's B grapples make a combo, and 0x1C7's do not", profile);
     } else if (!has_move) {
-        snprintf(why, sizeof why, "profile 0x%03X has no move in entry 0x%03X", profile, lead);
+        snprintf(why, sizeof why, "profile 0x%03X has no move in entry 0x%03X", profile, entry);
     } else {
         return NULL;
     }
@@ -355,9 +474,9 @@ static int place_holds(const Tables *target, Tables *const *sources, int nsource
     int i, e, h;
 
     for (i = 0; i < g_count; i++) {
-        int a, b;
+        int a, b, sa;
 
-        if (use[i] && move_set_move(g_changes[i].lead, &a, &b)) {
+        if (use[i] && span(&g_changes[i], &a, &b, &sa)) {
             for (e = a; e <= b; e++) {
                 covered[e] = 1;
             }
@@ -379,13 +498,13 @@ static int place_holds(const Tables *target, Tables *const *sources, int nsource
     *nplaced = 0;
     for (i = 0; i < g_count; i++) {
         const Tables *src;
-        int a, b;
+        int a, b, sa;
 
-        if (!use[i] || !move_set_move(g_changes[i].lead, &a, &b)) {
+        if (!use[i] || !span(&g_changes[i], &a, &b, &sa)) {
             continue;
         }
         src = find(sources, nsources, g_changes[i].from);
-        for (e = a; e <= b; e++) {
+        for (e = sa; e <= sa + b - a; e++) {
             int k, slot = -1, p;
 
             if (!filled(src->words, e) || !leads_to_hold(src->words, e)) {
@@ -456,6 +575,8 @@ static int build(int quiet) {
             why = "the entry is not a move's own";
         } else if (!is_profile(c->from) || c->from == MOVE_SET_PROFILE) {
             why = "the move is not another profile's";
+        } else if (!move_set_fits(c->lead, c->entry)) {
+            why = "the move's entry is not of the kind and shape this entry takes";
         } else {
             Tables *src = find(sources, nsources, c->from);
 
@@ -467,7 +588,7 @@ static int build(int quiet) {
                 }
                 sources[nsources++] = src;
             }
-            why = refusal(src->profile, src->bits, filled(src->words, c->lead), c->lead);
+            why = refusal(src->profile, src->bits, filled(src->words, c->entry), c->entry);
         }
         if (why != NULL) {
             snprintf(g_problem[i], sizeof g_problem[i], "%s", why);
@@ -489,13 +610,13 @@ static int build(int quiet) {
     memcpy(g_list, target->list, sizeof g_list);
     memset(g_origin, 0, sizeof g_origin);
     for (i = 0; i < g_count; i++) {
-        int a, b;
+        int a, b, sa;
 
-        if (use[i] && move_set_move(g_changes[i].lead, &a, &b)) {
+        if (use[i] && span(&g_changes[i], &a, &b, &sa)) {
             const Tables *src = find(sources, nsources, g_changes[i].from);
 
             for (e = a; e <= b; e++) {
-                copy_entry(src, e, e, g_changes[i].lead);
+                copy_entry(src, sa + e - a, e, g_changes[i].lead);
             }
         }
     }
@@ -504,19 +625,19 @@ static int build(int quiet) {
                    placed[i].lead);
     }
     for (i = 0; i < g_count; i++) {
-        int a, b;
+        int a, b, sa;
 
-        if (use[i] && move_set_move(g_changes[i].lead, &a, &b)) {
+        if (use[i] && span(&g_changes[i], &a, &b, &sa)) {
             const Tables *src = find(sources, nsources, g_changes[i].from);
 
             for (e = a; e <= b; e++) {
-                int p;
+                int p, se = sa + e - a;
 
-                if (!filled(src->words, e) || !leads_to_hold(src->words, e)) {
+                if (!filled(src->words, se) || !leads_to_hold(src->words, se)) {
                     continue;
                 }
                 for (p = 0; p < nplaced; p++) {
-                    if (placed[p].from == src->profile && placed[p].hold == hold_of(src->words, e)) {
+                    if (placed[p].from == src->profile && placed[p].hold == hold_of(src->words, se)) {
                         g_table[e * 6 + 2] = (g_table[e * 6 + 2] & ~HOLD_MASK) | (uint32_t)placed[p].slot << HOLD_SHIFT;
                     }
                 }
@@ -525,9 +646,9 @@ static int build(int quiet) {
     }
     for (i = 0; i < g_count && !quiet; i++) {
         if (g_problem[i][0] != '\0') {
-            printf("move set: entry 0x%03X of profile 0x%03X keeps its own move, as profile 0x%03X's cannot be "
-                   "given: %s\n",
-                   g_changes[i].lead, MOVE_SET_PROFILE, g_changes[i].from, g_problem[i]);
+            printf("move set: entry 0x%03X of profile 0x%03X keeps its own move, as the move of profile 0x%03X's entry "
+                   "0x%03X cannot be given: %s\n",
+                   g_changes[i].lead, MOVE_SET_PROFILE, g_changes[i].from, g_changes[i].entry, g_problem[i]);
         }
     }
     ok = 1;
@@ -551,8 +672,9 @@ static int index_of(int lead) {
     return -1;
 }
 
-/* Makes entry `lead` come from `from` (0: its own) in g_changes, which stays in the order of the entries. */
-static void set_change(int lead, uint16_t from) {
+/* Makes entry `lead` come from entry `entry` of `from` (0: its own) in g_changes, which stays in the order of the
+ * entries. */
+static void set_change(int lead, uint16_t from, int entry) {
     int i = 0;
 
     while (i < g_count && g_changes[i].lead < lead) {
@@ -561,6 +683,7 @@ static void set_change(int lead, uint16_t from) {
     if (i < g_count && g_changes[i].lead == lead) {
         if (from != 0) {
             g_changes[i].from = from;
+            g_changes[i].entry = (uint16_t)entry;
         } else {
             memmove(&g_changes[i], &g_changes[i + 1], (size_t)(g_count - i - 1) * sizeof g_changes[0]);
             g_count--;
@@ -573,26 +696,28 @@ static void set_change(int lead, uint16_t from) {
     memmove(&g_changes[i + 1], &g_changes[i], (size_t)(g_count - i) * sizeof g_changes[0]);
     g_changes[i].lead = (uint16_t)lead;
     g_changes[i].from = from;
+    g_changes[i].entry = (uint16_t)entry;
     g_count++;
 }
 
 void move_set_start(const int16_t *first) {
     g_first = first;
+    g_first_ok = 0;
     g_built = 0;
 }
 
-const char *move_set_put(int lead, uint16_t from) {
+const char *move_set_put(int lead, uint16_t from, int entry) {
     static char why[200];
     Change saved[MAX_CHANGES];
     int saved_count = g_count;
-    const char *bad = misfit(lead, from);
+    const char *bad = misfit(lead, from, entry);
     int at;
 
     if (bad != NULL) {
         return bad;
     }
     memcpy(saved, g_changes, (size_t)g_count * sizeof g_changes[0]);
-    set_change(lead, from);
+    set_change(lead, from, entry);
     g_serial++;
     if (from == 0) {
         build(1); /* its own move back: always done, even when the tables cannot be read now */
@@ -613,12 +738,12 @@ const char *move_set_put(int lead, uint16_t from) {
     return why;
 }
 
-void move_set_add(int lead, uint16_t from) {
-    if (lead < 0 || move_set_lead(lead) != lead || from == 0) {
-        printf("move set: entry 0x%03X cannot be given a move of its own; left out\n", lead);
+void move_set_add(int lead, uint16_t from, int entry) {
+    if (lead < 0 || move_set_lead(lead) != lead || from == 0 || entry < 0 || move_set_lead(entry) != entry) {
+        printf("move set: entry 0x%03X cannot be given the move of entry 0x%03X; left out\n", lead, entry);
         return;
     }
-    set_change(lead, from);
+    set_change(lead, from, entry);
     g_built = 0;
     g_serial++;
 }
@@ -633,14 +758,18 @@ int move_set_count(void) {
     return g_count;
 }
 
-void move_set_get(int i, int *lead, uint16_t *from) {
+void move_set_get(int i, int *lead, uint16_t *from, int *entry) {
     *lead = i >= 0 && i < g_count ? g_changes[i].lead : -1;
     *from = i >= 0 && i < g_count ? g_changes[i].from : 0;
+    *entry = i >= 0 && i < g_count ? g_changes[i].entry : -1;
 }
 
-uint16_t move_set_from(int lead) {
+uint16_t move_set_from(int lead, int *entry) {
     int i = index_of(lead);
 
+    if (entry != NULL) {
+        *entry = i >= 0 ? g_changes[i].entry : lead;
+    }
     return i >= 0 ? g_changes[i].from : 0;
 }
 
@@ -680,9 +809,9 @@ int move_set_move_id(uint16_t profile, int entry, uint16_t *move) {
     return 1;
 }
 
-const char *move_set_check(int lead, uint16_t from) {
+const char *move_set_check(int lead, uint16_t from, int entry) {
     static char why[120];
-    const char *bad = misfit(lead, from);
+    const char *bad = misfit(lead, from, entry);
     const Offer *o;
 
     if (bad != NULL || from == 0) {
@@ -693,7 +822,7 @@ const char *move_set_check(int lead, uint16_t from) {
         snprintf(why, sizeof why, "profile 0x%03X's tables cannot be read", from);
         return why;
     }
-    return refusal(from, o->bits, o->move[lead] != NO_MOVE, lead);
+    return refusal(from, o->bits, o->move[entry] != NO_MOVE, entry);
 }
 
 void move_set_loaded(uint32_t id, void *buf, int32_t size) {

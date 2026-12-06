@@ -6,21 +6,28 @@
 // and its move id beside it, and the profile it comes from. The names are the Move Viewer's (td-move-info.json,
 // src/dev/move_info.h), kept by move id: a name given in either window shows in both, wherever the move is.
 //
-// What it changes: "From" offers each profile whose table has a move in that entry that 0x1C7 can take
-// (move_set_check): only wrestlers' profiles, and no strong B grapple of a profile whose B grapples make a combo.
-// Choosing one gives 0x1C7 that move (move_set_put), which is still refused when its hold finds no free hold entry;
-// the window then says why. "Its own" puts 0x1C7's own move back. Each change is written to the file at once:
+// What it changes: "From" offers the moves 0x1C7 can take in that entry (move_set_check): those of the same entry of
+// other profiles, and those of the other entries of its group (move_set_group: a front grapple takes any front
+// grapple's move with reversals, a weak A front grapple only a weak A one's, a special only the same special's), each
+// entry under a heading of its own, the row's own first, with a field that finds a profile or a move. Only wrestlers'
+// profiles are offered, and no strong B grapple of a profile whose B grapples make a combo. Choosing one gives 0x1C7
+// that move (move_set_put), which is still refused when its hold finds no free hold entry; the window then says why.
+// "Its own" puts 0x1C7's own move back. Each change is written to the file at once, with "entry" when the move comes
+// from another entry than the key's:
 //
-//   "profiles": { "0x1C7": { "moves": { "0x012": { "from": "0x1B2" } } } }
+//   "profiles": { "0x1C7": { "moves": { "0x012": { "from": "0x1B2" },
+//                                       "0x003": { "from": "0x137", "entry": "0x017" } } } }
 //
 // Any other profile in the section is kept as it is, but only 0x1C7's moves change.
 #include "profile_move_editor.h"
 
+#include <algorithm>
 #include <cfloat>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <string>
+#include <vector>
 
 #include <imgui.h>
 #include <nlohmann/json.hpp>
@@ -109,13 +116,16 @@ void LoadFile() {
         int from = change.is_object() && change.contains("from") && change["from"].is_string()
                        ? ParseHex(change["from"].get<std::string>())
                        : -1;
+        int entry = !change.is_object() || !change.contains("entry") ? lead // the same entry
+                    : change["entry"].is_string()                       ? ParseHex(change["entry"].get<std::string>())
+                                                                        : -1;
 
-        if (lead < 0 || from <= 0) {
+        if (lead < 0 || from <= 0 || entry < 0) {
             std::printf("profile move editor: the change of entry %s is not as the port writes it; left out\n",
                         item.key().c_str());
             continue;
         }
-        move_set_add(lead, static_cast<uint16_t>(from));
+        move_set_add(lead, static_cast<uint16_t>(from), entry);
     }
 }
 
@@ -129,11 +139,16 @@ void SaveFile() {
     nlohmann::json moves = nlohmann::json::object();
 
     for (int i = 0; i < move_set_count(); i++) {
-        int lead;
+        int lead, entry;
         uint16_t from;
 
-        move_set_get(i, &lead, &from);
-        moves[Hex(static_cast<unsigned>(lead))]["from"] = Hex(from);
+        move_set_get(i, &lead, &from, &entry);
+        nlohmann::json& change = moves[Hex(static_cast<unsigned>(lead))];
+
+        change["from"] = Hex(from);
+        if (entry != lead) {
+            change["entry"] = Hex(static_cast<unsigned>(entry));
+        }
     }
     if (moves.empty()) {
         section.erase(Hex(MOVE_SET_PROFILE));
@@ -176,8 +191,10 @@ class ProfileMoveEditorWindow : public Ship::GuiWindow {
     }
 
     void DrawElement() override {
-        ImGui::TextWrapped("Gives profile 0x1C7 moves of other profiles, each in the entry it has there, with the "
-                           "reversals that go with it and its hold. Only character 0x20A (Giant-Stinger) fights with "
+        ImGui::TextWrapped("Gives profile 0x1C7 moves of other profiles, with the reversals that go with them and "
+                           "their holds. An entry takes the move of the same entry, or of another entry of the same kind: a "
+                           "front grapple any front grapple's with reversals, a weak A front grapple only a weak A "
+                           "one's, a special only the same special's. Only character 0x20A (Giant-Stinger) fights with "
                            "0x1C7, so no other wrestler changes; Extra Characters puts him on a select page. A change "
                            "shows from the next match, and Show plays the move in the Move Viewer.");
         if (!move_set_readable()) {
@@ -232,9 +249,10 @@ class ProfileMoveEditorWindow : public Ship::GuiWindow {
         ImGui::EndPopup();
     }
 
-    // Gives entry `lead` profile `from`'s move (0: its own back) and keeps the set in the file.
-    void Put(int lead, uint16_t from) {
-        const char* why = move_set_put(lead, from);
+    // Gives entry `lead` the move of profile `from`'s entry `entry` (`from` 0: its own back) and keeps the set in the
+    // file.
+    void Put(int lead, uint16_t from, int entry) {
+        const char* why = move_set_put(lead, from, entry);
 
         if (why != nullptr) {
             mRefused = "Entry " + Hex(static_cast<unsigned>(lead)) + " keeps its move: " + why + ".";
@@ -252,7 +270,7 @@ class ProfileMoveEditorWindow : public Ship::GuiWindow {
         ImGui::TableSetupColumn("Kind", ImGuiTableColumnFlags_WidthFixed, 76.0f);
         ImGui::TableSetupColumn("What it is", ImGuiTableColumnFlags_WidthStretch, 1.0f);
         ImGui::TableSetupColumn("Move", ImGuiTableColumnFlags_WidthStretch, 1.0f);
-        ImGui::TableSetupColumn("From", ImGuiTableColumnFlags_WidthFixed, 220.0f);
+        ImGui::TableSetupColumn("From", ImGuiTableColumnFlags_WidthFixed, 250.0f);
         ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed, 44.0f);
         ImGui::TableSetupScrollFreeze(0, 1);
         ImGui::TableHeadersRow();
@@ -261,11 +279,13 @@ class ProfileMoveEditorWindow : public Ship::GuiWindow {
                 continue;
             }
             EntryKind k = KindOf(entry, MOVE_SET_PROFILE);
-            uint16_t from = move_set_from(entry);
+            int fromEntry;
+            uint16_t from = move_set_from(entry, &fromEntry);
             const char* problem = from != 0 ? move_set_problem(entry) : nullptr;
             uint16_t source = problem == nullptr ? from : 0; // whose move the entry holds: 0 for 0x1C7's own
+            int sourceEntry = source != 0 ? fromEntry : entry;  // and in which of its entries
             std::string id = Hex(static_cast<unsigned>(entry));
-            std::string move = MoveIn(source != 0 ? source : static_cast<uint16_t>(MOVE_SET_PROFILE), entry);
+            std::string move = MoveIn(source != 0 ? source : static_cast<uint16_t>(MOVE_SET_PROFILE), sourceEntry);
             std::string origin = source != 0 ? MoveViewerProfileName(source) : "";
 
             if (!all && !Listed(k.kind) && from == 0) {
@@ -286,14 +306,15 @@ class ProfileMoveEditorWindow : public Ship::GuiWindow {
             ImGui::TableNextColumn();
             ImGui::TextWrapped("%s", k.what);
             ImGui::TableNextColumn();
-            DrawMove(entry, source != 0 ? source : static_cast<uint16_t>(MOVE_SET_PROFILE));
+            DrawMove(entry, source != 0 ? source : static_cast<uint16_t>(MOVE_SET_PROFILE), sourceEntry);
             if (problem != nullptr) {
                 ImGui::PushStyleColor(ImGuiCol_Text, kRed);
-                ImGui::TextWrapped("Its own, as profile 0x%03X's cannot be given: %s.", from, problem);
+                ImGui::TextWrapped("Its own, as the move of profile 0x%03X's entry 0x%03X cannot be given: %s.", from,
+                                   fromEntry, problem);
                 ImGui::PopStyleColor();
             }
             ImGui::TableNextColumn();
-            DrawFrom(entry, from);
+            DrawFrom(entry, from, fromEntry);
             ImGui::TableNextColumn();
             if (ImGui::Button("Show")) {
                 MoveViewerShow(MOVE_SET_PROFILE, entry);
@@ -303,14 +324,14 @@ class ProfileMoveEditorWindow : public Ship::GuiWindow {
         ImGui::EndTable();
     }
 
-    // The move entry `entry` holds now, the one in profile `profile`'s table: a field for its name, and its move id.
-    // What is typed is kept when the field is left (td-move-info.json, as the Move Viewer keeps it, with the move's
-    // notes as they are).
-    void DrawMove(int entry, uint16_t profile) {
+    // The move entry `entry` holds now, the one in entry `sourceEntry` of profile `profile`'s table: a field for its
+    // name, and its move id. What is typed is kept when the field is left (td-move-info.json, as the Move Viewer keeps
+    // it, with the move's notes as they are).
+    void DrawMove(int entry, uint16_t profile, int sourceEntry) {
         uint16_t move;
         char id[16];
 
-        if (!move_set_move_id(profile, entry, &move)) {
+        if (!move_set_move_id(profile, sourceEntry, &move)) {
             ImGui::TextDisabled("(no move)");
             return;
         }
@@ -345,28 +366,110 @@ class ProfileMoveEditorWindow : public Ship::GuiWindow {
         ImGui::TextDisabled("%s", id);
     }
 
-    // The choice of where entry `entry`'s move comes from: 0x1C7 itself, or a profile that has a move there.
-    void DrawFrom(int entry, uint16_t from) {
-        std::string preview = from != 0 ? MoveViewerProfileName(from) : "Its own";
+    // The choice of where entry `entry`'s move comes from (now profile `from`'s entry `fromEntry`): 0x1C7 itself, or
+    // a profile with a move 0x1C7 can take there, in the same entry or in another of its group (move_set_group). With a
+    // group, each entry has a heading, the row's own first. The field at the top keeps the moves whose profile, move or
+    // heading has what is typed.
+    void DrawFrom(int entry, uint16_t from, int fromEntry) {
+        std::string preview = from == 0 ? std::string("Its own") : MoveViewerProfileName(from);
+
+        if (from != 0 && fromEntry != entry) {
+            preview += ", " + Hex(static_cast<unsigned>(fromEntry));
+        }
+        uint16_t group[16];
+        int count = std::min(move_set_group(entry, group, 16), 16);
 
         ImGui::SetNextItemWidth(-FLT_MIN);
-        if (!ImGui::BeginCombo("##from", preview.c_str(), ImGuiComboFlags_HeightLarge)) {
+        ImGui::SetNextWindowSizeConstraints(ImVec2(count > 1 ? 520.0f : 0.0f, 0.0f), ImVec2(FLT_MAX, FLT_MAX));
+        bool open = ImGui::BeginCombo("##from", preview.c_str());
+
+        if (!open && from != 0) {
+            // The whole of it, which the column may cut: the profile, and the entry with what it is.
+            ImGui::SetItemTooltip("From %s, its entry 0x%03X: %s", MoveViewerProfileName(from).c_str(), fromEntry,
+                                  KindOf(fromEntry, from).what);
+        }
+        if (!open) {
             return;
         }
+        bool appearing = ImGui::IsWindowAppearing();
+
+        if (appearing) {
+            mFind.Clear();
+            ImGui::SetKeyboardFocusHere();
+        }
+        ImGui::SetNextItemWidth(-FLT_MIN);
+        if (ImGui::InputTextWithHint("##find", "find a profile or a move", mFind.InputBuf,
+                                     IM_ARRAYSIZE(mFind.InputBuf))) {
+            mFind.Build();
+        }
         if (ImGui::Selectable(("Its own: " + MoveIn(MOVE_SET_PROFILE, entry)).c_str(), from == 0) && from != 0) {
-            Put(entry, 0);
+            Put(entry, 0, entry);
         }
-        for (uint16_t p = kFirstProfile; p <= kLastProfile; p += 3) {
-            if (p == MOVE_SET_PROFILE || move_set_check(entry, p) != nullptr) {
-                continue;
+        // What the list shows: the moves offered, each entry's after its heading, those the field keeps.
+        struct Choice {
+            int entry;
+            uint16_t profile; // 0 for a heading
+            std::string text;
+        };
+        std::vector<Choice> choices;
+
+        for (int g = 0; g < count; g++) {
+            EntryKind k = KindOf(group[g], MOVE_SET_PROFILE);
+            std::string heading = Hex(group[g]) + " " + k.what + (group[g] == entry ? " (this entry)" : "");
+            bool headingKept = mFind.PassFilter(heading.c_str());
+            size_t first = choices.size();
+
+            if (count > 1) {
+                choices.push_back({ group[g], 0, heading });
             }
-            ImGui::PushID(p);
-            if (ImGui::Selectable((MoveViewerProfileName(p) + ": " + MoveIn(p, entry)).c_str(), from == p) &&
-                from != p) {
-                Put(entry, p);
+            for (uint16_t p = kFirstProfile; p <= kLastProfile; p += 3) {
+                if (p == MOVE_SET_PROFILE || move_set_check(entry, p, group[g]) != nullptr) {
+                    continue;
+                }
+                std::string text = MoveViewerProfileName(p) + ": " + MoveIn(p, group[g]);
+
+                if (headingKept || mFind.PassFilter(text.c_str())) {
+                    choices.push_back({ group[g], p, text });
+                }
             }
-            ImGui::PopID();
+            if (count > 1 && choices.size() == first + 1) {
+                choices.pop_back(); // a heading with nothing under it
+            }
         }
+        if (choices.empty()) {
+            ImGui::TextDisabled("%s", mFind.IsActive() ? "No move has that."
+                                                       : "No other profile has a move 0x1C7 can take here.");
+            ImGui::EndCombo();
+            return;
+        }
+        float rows = 0.0f;
+
+        for (const Choice& c : choices) {
+            rows += c.profile == 0 ? ImGui::GetFrameHeightWithSpacing() : ImGui::GetTextLineHeightWithSpacing();
+        }
+        float height =
+            std::min(rows, ImGui::GetTextLineHeightWithSpacing() * 18.0f) + ImGui::GetStyle().WindowPadding.y;
+
+        if (ImGui::BeginChild("##choices", ImVec2(0.0f, height))) {
+            for (const Choice& c : choices) {
+                if (c.profile == 0) {
+                    ImGui::SeparatorText(c.text.c_str());
+                    continue;
+                }
+                bool chosen = from == c.profile && fromEntry == c.entry;
+
+                ImGui::PushID(c.entry * 0x1000 + c.profile);
+                if (ImGui::Selectable(c.text.c_str(), chosen) && !chosen) {
+                    Put(entry, c.profile, c.entry);
+                    ImGui::CloseCurrentPopup();
+                }
+                if (chosen && appearing) {
+                    ImGui::SetScrollHereY();
+                }
+                ImGui::PopID();
+            }
+        }
+        ImGui::EndChild();
         ImGui::EndCombo();
     }
 
@@ -381,6 +484,7 @@ class ProfileMoveEditorWindow : public Ship::GuiWindow {
     std::shared_ptr<Ship::ConsoleVariable> mCvars;
     NameField mNames[MOVE_SET_ENTRIES];
     ImGuiTextFilter mFilter;
+    ImGuiTextFilter mFind; // the field in the list under "From"
     std::string mRefused; // why the last move chosen could not be given, until the next choice
 };
 
