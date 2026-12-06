@@ -812,6 +812,14 @@ character there never takes the place of one the player unlocks. The window offe
   0x103, 0x104, 0x109, 0x10A, 0x10C, 0x20B, 0x30A, 0x402 and 0x906). They are called "Unnamed" and their id until you
   name them.
 
+Five managers and valets are stand-ins: their name entries in the game's data name someone they do not show. 0x806
+Ted Debisas and 0x807 James Bandenderg wear Vincent's head, 0x903 Jackreen is the intro's Sting in white face paint and a
+trench coat, 0x904 Sister Sherri is Sting (his heads, profile, moves and animations), and 0x905 Woman is the intro's
+truck driver. The window puts a * after their names wherever it lists them, and says who each one is (in a note under
+its name, and when the pointer rests on it in a list): `extra_stand_in` in `src/extra_characters.c`. They keep the
+game's names, but for the truck driver, whose default name is Trucker. A name saved before (in
+`td-extra-characters.json`) stays as it was saved: "Back to the defaults" gives the new one.
+
 Its checkbox turns the places on or off; off, every page is the original's. Each of the ten places has a list to pick
 its character, or none. A character can have one place, and a page's places fill from the top. The settings file keeps
 the choices: `gExtraCharacters.Enabled`, and `gExtraCharacters.Place1` to `Place10`, the character id in each place (0

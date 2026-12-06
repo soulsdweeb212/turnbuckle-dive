@@ -77,6 +77,32 @@ static const u16 kCandidates[EXTRA_CANDIDATES] = {
 #define FIRST_VALET 9
 #define FIRST_STING_PROFILE 14
 
+/* The stand-ins: characters whose name entry in the game's data names someone they do not show (docs/CHARACTERS.md).
+ * The window marks their names and says who each one is (the user, 2026-12-05). The truck driver of the intro is
+ * named Woman there, so the port names it Trucker; the others keep the game's names, marked. */
+static const struct {
+    u16 id;
+    const char *name; /* the port's name for it, as a name text, or NULL to keep the game's */
+    const char *who;  /* what it is */
+} kStandIns[] = {
+    { 0x806, NULL, "wears Vincent's head" },
+    { 0x807, NULL, "wears Vincent's head" },
+    { 0x903, NULL, "is the intro's Sting, in white face paint and a trench coat, with a bat" },
+    { 0x904, NULL, "is Sting: his heads, his profile, moves and animations" },
+    { 0x905, "<Trucker>", "is the truck driver of the intro" },
+};
+
+static int stand_in_index(int id) {
+    int i;
+
+    for (i = 0; i < (int)(sizeof kStandIns / sizeof kStandIns[0]); i++) {
+        if (kStandIns[i].id == id) {
+            return i;
+        }
+    }
+    return -1;
+}
+
 /* The table (select page - 1) of each place, and the three tables in place order: nWo Red, EWF, DAW. */
 static const u8 kPlaceTable[EXTRA_PLACES] = { 1, 1, 1, 1, 7, 7, 7, 8, 8, 8 };
 static const u8 kTables[3] = { 1, 7, 8 };
@@ -222,11 +248,15 @@ static void defaults(int c, ExtraCharacter *out) {
         copy_text(out->weight, (const u8 *)"252lbs.");
     } else {
         const Nw2NameEntry *own = own_entry(id);
+        int s = stand_in_index(id);
 
         if (own != NULL) {
             copy_text(out->name, own->name);
             copy_text(out->height, own->height);
             copy_text(out->weight, own->weight);
+        }
+        if (s >= 0 && kStandIns[s].name != NULL) {
+            copy_text(out->name, (const u8 *)kStandIns[s].name);
         }
         out->moves_from = default_moves(c);
     }
@@ -440,13 +470,32 @@ int extra_head_donor(int i, uint16_t *id, char *name, int size) {
             const Nw2NameEntry *e = (const Nw2NameEntry *)D_8003A4F8[k].entries[j];
 
             if ((k >= MANAGERS || candidate_index(e->id) < 0) && i-- == 0) {
+                int s = stand_in_index(e->id);
+
                 *id = e->id;
-                extra_long_name((const char *)e->name, name, size);
+                extra_long_name(s >= 0 && kStandIns[s].name != NULL ? kStandIns[s].name : (const char *)e->name, name,
+                                size);
                 return 1;
             }
         }
     }
     return 0;
+}
+
+int extra_stand_in(uint16_t id, const char **who, char *game_name, int size) {
+    const Nw2NameEntry *own = own_entry(id);
+    int s = stand_in_index(id);
+
+    if (s < 0) {
+        return 0;
+    }
+    *who = kStandIns[s].who;
+    if (own != NULL) {
+        extra_long_name((const char *)own->name, game_name, size);
+    } else if (size > 0) {
+        game_name[0] = '\0';
+    }
+    return 1;
 }
 
 int extra_place_page(int place) {

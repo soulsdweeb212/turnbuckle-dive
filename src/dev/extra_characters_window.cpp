@@ -14,6 +14,9 @@
 //   user's own text and choices.
 // A change takes effect between two of the game's frames while the menus run (ExtraCharactersGameFrame); during a
 // match it waits until the match ends, because a match looks the name entries up as it goes.
+//
+// The stand-ins (extra_stand_in: 0x806, 0x807, 0x903, 0x904, 0x905), whose names in the game's data are of someone
+// they do not show, have a * after their names wherever the window lists them, and a note saying who each one is.
 #include "extra_characters_window.h"
 
 #include <cctype>
@@ -92,6 +95,35 @@ std::string LongName(uint16_t id) {
     }
     extra_long_name(c.name, name, sizeof(name));
     return name[0] != '\0' ? std::string(name) : Hex(id);
+}
+
+// A name with a * after it when the character is a stand-in (extra_stand_in).
+std::string Marked(uint16_t id, const std::string& name) {
+    const char* who;
+    char game[EXTRA_TEXT];
+
+    return extra_stand_in(id, &who, game, sizeof(game)) ? name + " *" : name;
+}
+
+// For a stand-in, the note on its name: the game's own name for it, and who it is; empty for any other character.
+std::string StandInNote(uint16_t id) {
+    const char* who;
+    char game[EXTRA_TEXT];
+    char name[EXTRA_TEXT];
+    ExtraCharacter fallback;
+
+    if (!extra_stand_in(id, &who, game, sizeof(game))) {
+        return "";
+    }
+    extra_character_defaults(id, &fallback);
+    extra_long_name(fallback.name, name, sizeof(name));
+    std::string note = "* The game's data names it " + std::string(game[0] != '\0' ? game : "(not loaded yet)") +
+                       ", but it " + who + ": a stand-in.";
+
+    if (game[0] != '\0' && name[0] != '\0' && std::strcmp(game, name) != 0) {
+        note += " Turnbuckle Dive names it " + std::string(name) + ".";
+    }
+    return note;
 }
 
 // The settings, read from the settings file.
@@ -320,6 +352,10 @@ class ExtraCharactersWindow : public Ship::GuiWindow {
             }
             DrawPlace(p, places);
         }
+        ImGui::PushTextWrapPos(0.0f);
+        ImGui::TextDisabled("* A stand-in: the game's data names it after someone it does not show (point at it for "
+                            "who it is).");
+        ImGui::PopTextWrapPos();
         ImGui::SeparatorText("The characters in the places");
         bool any = false;
 
@@ -352,7 +388,8 @@ class ExtraCharactersWindow : public Ship::GuiWindow {
     void DrawPlace(int place, const uint16_t places[EXTRA_PLACES]) {
         uint16_t current = places[place];
         std::string label = "Place " + std::to_string(extra_place_row(place) + 1);
-        std::string preview = current != 0 ? LongName(current) + " (" + Hex(current) + ")" : "(none)";
+        std::string preview =
+            current != 0 ? Marked(current, LongName(current)) + " (" + Hex(current) + ")" : std::string("(none)");
 
         ImGui::PushID(place);
         ImGui::SetNextItemWidth(ImGui::GetFontSize() * 18);
@@ -367,14 +404,21 @@ class ExtraCharactersWindow : public Ship::GuiWindow {
                 for (int q = 0; q < EXTRA_PLACES; q++) {
                     elsewhere |= q != place && places[q] == id;
                 }
-                std::string item = LongName(id) + " (" + Hex(id) + ", " + KindName(extra_candidate_kind(id)) + ")";
+                std::string item =
+                    Marked(id, LongName(id) + " (" + Hex(id) + ", " + KindName(extra_candidate_kind(id)) + ")");
+                std::string note = StandInNote(id);
 
                 if (ImGui::Selectable(item.c_str(), current == id,
                                       elsewhere ? ImGuiSelectableFlags_Disabled : ImGuiSelectableFlags_None)) {
                     SetPlace(place, id);
                 }
+                if (!note.empty()) {
+                    ImGui::SetItemTooltip("%s", note.c_str());
+                }
             }
             ImGui::EndCombo();
+        } else if (current != 0 && !StandInNote(current).empty()) {
+            ImGui::SetItemTooltip("%s", StandInNote(current).c_str());
         }
         ImGui::PopID();
     }
@@ -394,8 +438,8 @@ class ExtraCharactersWindow : public Ship::GuiWindow {
 
         extra_character_defaults(id, &fallback);
         ImGui::PushID(id);
-        std::string header = LongName(id) + " (" + Hex(id) + ", number " + std::to_string(extra_candidate_number(id)) +
-                             ", " + PageName(extra_place_page(place)) + ")";
+        std::string header = Marked(id, LongName(id)) + " (" + Hex(id) + ", number " +
+                             std::to_string(extra_candidate_number(id)) + ", " + PageName(extra_place_page(place)) + ")";
 
         if (ImGui::CollapsingHeader(header.c_str())) {
             bool changed = false;
@@ -403,6 +447,13 @@ class ExtraCharactersWindow : public Ship::GuiWindow {
 
             ImGui::TextDisabled("The short name goes between < and >: \"Giant-<Stinger>\" is Giant-Stinger, "
                                 "\"Stinger\" for short.");
+            std::string note = StandInNote(id);
+
+            if (!note.empty()) {
+                ImGui::PushTextWrapPos(ImGui::GetFontSize() * 40);
+                ImGui::TextDisabled("%s", note.c_str());
+                ImGui::PopTextWrapPos();
+            }
             if (renamed) {
                 extra_rename_costumes(id, &c); // a new name renames the four costumes the game's menu changed
                 changed = true;
@@ -501,7 +552,7 @@ class ExtraCharactersWindow : public Ship::GuiWindow {
 
         for (int i = 0; extra_head_donor(i, &id, name, sizeof(name)); i++) {
             if (id == c->head_from && id != self) {
-                preview = std::string(name) + " (" + Hex(id) + ")";
+                preview = Marked(id, name) + " (" + Hex(id) + ")";
             }
         }
         ImGui::SetNextItemWidth(ImGui::GetFontSize() * 14);
@@ -511,11 +562,20 @@ class ExtraCharactersWindow : public Ship::GuiWindow {
                 changed = true;
             }
             for (int i = 0; extra_head_donor(i, &id, name, sizeof(name)); i++) {
-                if (id != self &&
-                    ImGui::Selectable((std::string(name) + " (" + Hex(id) + ")").c_str(), id == c->head_from)) {
+                if (id == self) {
+                    continue;
+                }
+                ImGui::PushID(id);
+                if (ImGui::Selectable((Marked(id, name) + " (" + Hex(id) + ")").c_str(), id == c->head_from)) {
                     c->head_from = id;
                     changed = true;
                 }
+                std::string note = StandInNote(id);
+
+                if (!note.empty()) {
+                    ImGui::SetItemTooltip("%s", note.c_str());
+                }
+                ImGui::PopID();
             }
             ImGui::EndCombo();
         }

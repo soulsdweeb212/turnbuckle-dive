@@ -92,9 +92,16 @@ void extra_rename_costumes(uint16_t id, ExtraCharacter *data);
 int extra_page_wrestler(int i, uint16_t *id, char *name, int size);
 
 /* The characters a character can take its head from: the wrestlers on the game's nine pages in page order, then the
- * managers and the valets. Returns 1 and fills *id and name (the long name), or 0 past the last and before the game's
- * variables are loaded. */
+ * managers and the valets. Returns 1 and fills *id and name (the long name; the port's for a stand-in it renames, as
+ * extra_stand_in), or 0 past the last and before the game's variables are loaded. */
 int extra_head_donor(int i, uint16_t *id, char *name, int size);
+
+/* Whether a character is a stand-in: one whose name entry in the game's data names someone it does not show. 0x806
+ * Ted Debisas and 0x807 James Bandenderg wear Vincent's head, 0x903 Jackreen is the intro's Sting in white face paint,
+ * 0x904 Sister Sherri is Sting, and 0x905 Woman is the intro's truck driver, whose default name is the port's,
+ * Trucker. For one, 1 with what it is in *who ("wears Vincent's head") and the game's own long name for it in
+ * game_name (empty before the game's variables are loaded); 0 for any other character. */
+int extra_stand_in(uint16_t id, const char **who, char *game_name, int size);
 
 /* Checks a name, height or weight before it reaches the game, whose name buffers have fixed sizes: 0 when it fits,
  * else a message that says why not. A name needs 1 to 24 characters in its long name and 1 to 10 in its short name
@@ -107,7 +114,8 @@ const char *extra_size_check(const char *text);
 void extra_characters_set(int enabled, const uint16_t places[EXTRA_PLACES]);
 
 /* A character's data, as the window last gave it, or its defaults; returns 1 when it is the window's (or the game
- * changed its costumes since), 0 for the defaults. The defaults of a manager or valet come from the game's name entry,
+ * changed its costumes since), 0 for the defaults. The defaults of a manager or valet come from the game's name entry
+ * (but for the name of a stand-in the port renames, extra_stand_in),
  * read once the game's variables are loaded (empty texts before), and it borrows the moves of the first wrestler it
  * manages in the game (Sting's when it manages none). extra_character_set gives the window's; extra_character_clear
  * goes back to the defaults. Each takes effect at extra_characters_apply. */
