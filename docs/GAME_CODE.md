@@ -463,28 +463,28 @@ without a depth buffer, so that order alone decides which object covers which.
   The same buttons are in the window, and the console (F1, Debug, Console) takes `pause`, `step 10` and `slowmo 4`.
 - F1 shows the menu bar, with three menus, as Ship of Harkinian has them: the program's own settings, what the port adds
   to the game, and the debugging tools. Its Settings menu opens the Input Editor (the controls), and its Graphics
-  submenu holds the graphics settings (below, "The graphics settings"). Its Enhancements menu opens the Costume Colours
-  (below, "The Costume Colours"), Extra Characters (below, "Extra Characters"), the Profile Move Editor (below, "The
-  Profile Move Editor") and the Sound Player (below, "The Sound Player"); its Boot submenu chooses how the game starts
-  (below, "The splash screen"); and its Championship submenu sets the number of matches in a championship run for every
-  title (1 to 9; the original game's 9, saved in the settings file as `gChampionshipMatches`): the game reads it when a
-  run starts (`port_championship_matches`, `src/game_sdk.c`), and a shorter run leaves out the first contenders and
-  still ends with the title match. Its "Cruiserweight: all groups" box (`gCruiserweightAllGroups`; off, as in the
-  original game) lets a wrestler of any group enter the Cruiserweight title: its character select shows the 9 pages the
-  other titles show in place of its own two (`docs/CHARACTERS.md`, "The groups"), while its 8 contenders are still drawn
-  from its list of 14 cruiserweights (`port_cruiserweight_all_groups`). Without a window (`--headless`, the tests) a run
-  has 9 matches and the Cruiserweight title keeps its own pages. Its Debug menu opens the Match Inspector, the Player
-  Console (below, "The Player Console"), the Move Viewer (below, "The Move Viewer"), the Sound Test and LibUltraShip's
-  Console, Stats and Gfx Debugger. At the bar's right-hand end, Quit closes the window and ends the program, and Reset
-  starts the program again with the same options, so the game boots afresh (as the Boot setting says), as after a
-  console's reset button (Ctrl+R and the console's `reset` do the same). The game cannot be started over inside the
-  program: its boot loop never returns, and its variables have changed since the ROM filled them. While the bar shows,
-  the mouse cursor stays visible; otherwise it hides a few seconds after the mouse last moved, except under a debugger,
-  where it always stays visible (stopped at a breakpoint, the program runs no frames that could show it again), and
-  under WSL. Under WSL the window opens on WSLg's Wayland display: on its X11 display no cursor shows over the window
-  (`src/context.cpp`; setting `SDL_VIDEO_DRIVER=x11` chooses X11 anyway). The Gfx Debugger's Debug button holds the
-  match on its current frame and lists the frame's commands as a tree; clicking one draws the frame only up to it.
-  Resume Game lets the match go on.
+  submenu holds the graphics settings (below, "The graphics settings"). Its Enhancements menu lists its two submenus
+  first, then the windows it opens: the Costume Colours (below, "The Costume Colours"), Extra Characters (below, "Extra
+  Characters"), the Profile Move Editor (below, "The Profile Move Editor") and the Sound Player (below, "The Sound
+  Player"). Its Boot submenu chooses how the game starts (below, "The splash screen"), and its Championship submenu sets
+  the number of matches in a championship run for every title (1 to 9; the original game's 9, saved in the settings file
+  as `gChampionshipMatches`): the game reads it when a run starts (`port_championship_matches`, `src/game_sdk.c`), and a
+  shorter run leaves out the first contenders and still ends with the title match. Its "Cruiserweight: all groups" box
+  (`gCruiserweightAllGroups`; off, as in the original game) lets a wrestler of any group enter the Cruiserweight title:
+  its character select shows the 9 pages the other titles show in place of its own two (`docs/CHARACTERS.md`, "The
+  groups"), while its 8 contenders are still drawn from its list of 14 cruiserweights (`port_cruiserweight_all_groups`).
+  Without a window (`--headless`, the tests) a run has 9 matches and the Cruiserweight title keeps its own pages. Its
+  Debug menu opens the Match Inspector, the Player Console (below, "The Player Console"), the Move Viewer (below, "The
+  Move Viewer"), the Sound Test and LibUltraShip's Console, Stats and Gfx Debugger. At the bar's right-hand end, Quit
+  closes the window and ends the program, and Reset starts the program again with the same options, so the game boots
+  afresh (as the Boot setting says), as after a console's reset button (Ctrl+R and the console's `reset` do the same).
+  The game cannot be started over inside the program: its boot loop never returns, and its variables have changed since
+  the ROM filled them. While the bar shows, the mouse cursor stays visible; otherwise it hides a few seconds after the
+  mouse last moved, except under a debugger, where it always stays visible (stopped at a breakpoint, the program runs no
+  frames that could show it again), and under WSL. Under WSL the window opens on WSLg's Wayland display: on its X11
+  display no cursor shows over the window (`src/context.cpp`; setting `SDL_VIDEO_DRIVER=x11` chooses X11 anyway). The
+  Gfx Debugger's Debug button holds the match on its current frame and lists the frame's commands as a tree; clicking
+  one draws the frame only up to it. Resume Game lets the match go on.
 - Closing the window ends the program.
 
 The inspector only reads the game's records, through `src/dev/dev_records.c`, which is compiled with the game's

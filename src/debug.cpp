@@ -54,14 +54,15 @@ class DebugMenuBar : public Ship::GuiMenuBar {
     }
 
     // The Settings menu (the program's settings windows, such as the Input Editor, then its own items), the
-    // Enhancements menu (the same for what the port adds to the game), each left out when it has nothing, the Debug
-    // menu, then Reset and Quit at the bar's right-hand end.
+    // Enhancements menu (what the port adds to the game: its own items, Boot and Championship, first, then its windows,
+    // as the user ordered it on 2026-12-07), each left out when it has nothing, the Debug menu, then Reset and Quit at
+    // the bar's right-hand end.
     void DrawElement() override {
         if (!ImGui::BeginMenuBar()) {
             return;
         }
         DrawWindowMenu("Settings", mSettings, mDrawSettings);
-        DrawWindowMenu("Enhancements", mEnhancements, mDrawEnhancements);
+        DrawWindowMenu("Enhancements", mEnhancements, mDrawEnhancements, true);
         DrawWindowMenu("Debug", mNames, {});
         DrawActions();
         ImGui::EndMenuBar();
@@ -71,10 +72,17 @@ class DebugMenuBar : public Ship::GuiMenuBar {
     // A menu of GUI windows by name. Each item shows whether its window is open; choosing it opens or closes the
     // window, and LibUltraShip remembers that in the window's CVar (for its own three: "gConsoleEnabled",
     // "gStatsEnabled", "gGfxDebuggerEnabled").
-    // drawItems, when given, draws more items after the windows'.
-    void DrawWindowMenu(const char* label, const std::vector<std::string>& names, const std::function<void()>& drawItems) {
+    // drawItems, when given, draws more items: after the windows', or before them when itemsFirst.
+    void DrawWindowMenu(const char* label, const std::vector<std::string>& names, const std::function<void()>& drawItems,
+                        bool itemsFirst = false) {
         if ((names.empty() && !drawItems) || !ImGui::BeginMenu(label)) {
             return;
+        }
+        if (drawItems && itemsFirst) {
+            drawItems();
+            if (!names.empty()) {
+                ImGui::Separator();
+            }
         }
         for (const std::string& name : names) {
             auto guiWindow = mWindow->GetGui()->GetGuiWindow(name);
@@ -83,7 +91,7 @@ class DebugMenuBar : public Ship::GuiMenuBar {
                 guiWindow->ToggleVisibility();
             }
         }
-        if (drawItems) {
+        if (drawItems && !itemsFirst) {
             if (!names.empty()) {
                 ImGui::Separator();
             }

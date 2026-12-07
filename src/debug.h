@@ -20,12 +20,12 @@ namespace td {
 
 // Gives the window the menu bar. Call it once, after StartLibUltraShip (src/context.h). The bar starts hidden; F1 shows
 // it, and LibUltraShip remembers in the program's settings file whether it was showing. Its menus, left to right, each
-// list the GUI windows they open by name, then draw their own items (ImGui calls) after them; a menu with neither is
-// left out:
+// list the GUI windows they open by name and draw their own items (ImGui calls), in the order below; a menu with
+// neither is left out:
 // - Settings, the program's own settings: settingsWindows ("Input Editor"), then drawSettings (the graphics settings).
-// - Enhancements, what the port adds to the game, in a menu of its own as Ship of Harkinian has one:
-//   enhancementWindows (the Costume Colours, the Sound Player), then drawEnhancements (the game's settings, such as
-//   how it boots and the championship's length).
+// - Enhancements, what the port adds to the game, in a menu of its own as Ship of Harkinian has one: drawEnhancements
+//   first (the game's settings: Boot, Championship), then enhancementWindows (Costume Colours, Extra Characters, the
+//   Profile Move Editor, the Sound Player).
 // - Debug: extraWindows, the program's own GUI windows (the developer match's "Match Inspector"), then LibUltraShip's
 //   Console, Stats and Gfx Debugger.
 // At the bar's right-hand end, Quit closes the window; Reset, shown only when onReset is given, calls it.
