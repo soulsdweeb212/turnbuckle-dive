@@ -553,7 +553,7 @@ volume slider is the game's own music volume (`func_80003418`; the game sets 127
 
 Sound is on only in the developer boot's window (`--dev-boot`) without a pad script or a pad file to replay (above,
 "What the port provides to the game"); in other runs the window says so. The Sound Test beside it plays the sound
-banks' raw samples on the synthesizer alone, at a chosen note.
+banks' raw samples on the synthesizer alone, at a chosen note; the grey "info" box at its top says so when hovered.
 
 ### The Player Console
 

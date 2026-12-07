@@ -25,6 +25,34 @@ namespace {
 // The voice the window plays on: the last, which the music player will hand out last.
 constexpr int kVoice = SYNTH_VOICES - 1;
 
+// What the window is for, the note of its "info" box (the user, 2026-12-07).
+constexpr const char* kNote =
+    "A developer check of the port's synthesizer. It skips the game's code and plays the raw instrument and voice "
+    "samples of the sound banks straight on the synthesizer, at the note, volume, pan and reverb you choose, so you "
+    "can hear whether it sounds each sample right. The game's own songs and sounds are in Enhancements, Sound Player.";
+
+// The window's note: "info" in grey in a grey box, as tall as the window's other controls, that shows the note when
+// hovered (the user, 2026-12-07). The box is a Dummy item, so the tooltip asks about it as about any other.
+void DrawNote() {
+    const char* label = "info";
+    const ImVec2 pad = ImGui::GetStyle().FramePadding;
+    const ImVec2 text = ImGui::CalcTextSize(label);
+    const ImVec2 at = ImGui::GetCursorScreenPos();
+    const ImVec2 size(text.x + 2.0f * pad.x, text.y + 2.0f * pad.y);
+    const ImU32 grey = ImGui::GetColorU32(ImGuiCol_TextDisabled);
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+
+    ImGui::Dummy(size);
+    draw->AddRect(at, ImVec2(at.x + size.x, at.y + size.y), grey, ImGui::GetStyle().FrameRounding);
+    draw->AddText(ImVec2(at.x + pad.x, at.y + pad.y), grey, label);
+    if (ImGui::BeginItemTooltip()) {
+        ImGui::PushTextWrapPos(ImGui::GetFontSize() * 35.0f);
+        ImGui::TextUnformatted(kNote);
+        ImGui::PopTextWrapPos();
+        ImGui::EndTooltip();
+    }
+}
+
 class SoundTestWindow : public Ship::GuiWindow {
   public:
     SoundTestWindow(const std::shared_ptr<Ship::ConsoleVariable>& cvars, const std::shared_ptr<Ship::Window>& window)
@@ -39,6 +67,7 @@ class SoundTestWindow : public Ship::GuiWindow {
     void DrawElement() override {
         Synth* synth = sound_synth();
 
+        DrawNote();
         if (synth == nullptr) {
             ImGui::TextDisabled("Sound is off: the sound banks could not be read.");
             return;
