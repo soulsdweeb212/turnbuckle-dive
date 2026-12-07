@@ -144,3 +144,8 @@ to add to it.
 The code in this repository is MIT licensed (see [LICENSE](LICENSE)). It builds on LibUltraShip and its Fast3D renderer
 (MIT), SDL3 (zlib licence), Dear ImGui (MIT), and the other libraries LibUltraShip uses, each licensed by its
 authors; their notices will ship with the program.
+
+## Thanks
+
+A shout-out to the [LibUltraShip](https://github.com/Kenix3/libultraship) developers and contributors: Turnbuckle Dive
+runs on their work.

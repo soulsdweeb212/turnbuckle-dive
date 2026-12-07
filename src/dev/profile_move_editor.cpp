@@ -393,6 +393,9 @@ class ProfileMoveEditorWindow : public Ship::GuiWindow {
             base != MOVE_SET_DEFAULT_BASE) {
             SetBase(slot, MOVE_SET_DEFAULT_BASE);
         }
+        ImGui::SetItemTooltip("Giant-Stinger is Turnbuckle Dive's name for 0x20A, a wrestler the game never offers or\n"
+                              "names (Extra Characters, **). Its profile is a complete wrestler's, so a manager or\n"
+                              "valet that starts from it wrestles in the ring.");
         for (uint16_t p = kFirstProfile; p <= kLastProfile; p += 3) {
             if (p == own || p == MOVE_SET_DEFAULT_BASE || move_set_base_check(p) != nullptr) {
                 continue;

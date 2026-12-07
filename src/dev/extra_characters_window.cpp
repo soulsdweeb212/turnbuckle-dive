@@ -17,6 +17,7 @@
 //
 // The stand-ins (extra_stand_in: 0x806, 0x807, 0x903, 0x904, 0x905), whose names in the game's data are of someone
 // they do not show, have a * after their names wherever the window lists them, and a note saying who each one is.
+// Giant-Stinger (0x20A), whose name is Turnbuckle Dive's, has ** and a note saying why (kGiantStingerNote).
 #include "extra_characters_window.h"
 
 #include <cctype>
@@ -48,6 +49,13 @@ namespace td {
 namespace {
 
 constexpr const char* kEnabled = "gExtraCharacters.Enabled";
+
+// Giant-Stinger: the game has no name for 0x20A, so its name is the user's (2026-12-03). The window marks it with **.
+constexpr uint16_t kGiantStinger = 0x20A;
+constexpr const char* kGiantStingerNote =
+    "** Giant-Stinger is Turnbuckle Dive's name for 0x20A, a wrestler the game never offers or names: Sting's "
+    "white-face head on a big body like The Giant's. A complete wrestler with a look and profile of its own (0x1C7), "
+    "it was the template Extra Characters began with, and the edited move profiles start from its profile.";
 
 std::string PlaceCvar(int place) {
     return "gExtraCharacters.Place" + std::to_string(place + 1);
@@ -98,21 +106,28 @@ std::string LongName(uint16_t id) {
     return name[0] != '\0' ? std::string(name) : Hex(id);
 }
 
-// A name with a * after it when the character is a stand-in (extra_stand_in).
+// A name with a * after it when the character is a stand-in (extra_stand_in), ** when it is Giant-Stinger.
 std::string Marked(uint16_t id, const std::string& name) {
     const char* who;
     char game[EXTRA_TEXT];
 
+    if (id == kGiantStinger) {
+        return name + " **";
+    }
     return extra_stand_in(id, &who, game, sizeof(game)) ? name + " *" : name;
 }
 
-// For a stand-in, the note on its name: the game's own name for it, and who it is; empty for any other character.
-std::string StandInNote(uint16_t id) {
+// The note on a marked name: for a stand-in the game's own name for it, and who it is; for Giant-Stinger where its name
+// comes from; empty for any other character.
+std::string CharacterNote(uint16_t id) {
     const char* who;
     char game[EXTRA_TEXT];
     char name[EXTRA_TEXT];
     ExtraCharacter fallback;
 
+    if (id == kGiantStinger) {
+        return kGiantStingerNote;
+    }
     if (!extra_stand_in(id, &who, game, sizeof(game))) {
         return "";
     }
@@ -125,6 +140,16 @@ std::string StandInNote(uint16_t id) {
         note += " Turnbuckle Dive names it " + std::string(name) + ".";
     }
     return note;
+}
+
+// A note as the tooltip of the item drawn last, wrapped, since Giant-Stinger's is long; none when it is empty.
+void NoteTooltip(const std::string& note) {
+    if (!note.empty() && ImGui::BeginItemTooltip()) {
+        ImGui::PushTextWrapPos(ImGui::GetFontSize() * 32);
+        ImGui::TextUnformatted(note.c_str());
+        ImGui::PopTextWrapPos();
+        ImGui::EndTooltip();
+    }
 }
 
 // The settings, read from the settings file.
@@ -363,6 +388,7 @@ class ExtraCharactersWindow : public Ship::GuiWindow {
         ImGui::PushTextWrapPos(0.0f);
         ImGui::TextDisabled("* A stand-in: the game's data names it after someone it does not show (point at it for "
                             "who it is).");
+        ImGui::TextDisabled("%s", kGiantStingerNote);
         ImGui::PopTextWrapPos();
         ImGui::SeparatorText("The characters in the places");
         bool any = false;
@@ -414,19 +440,16 @@ class ExtraCharactersWindow : public Ship::GuiWindow {
                 }
                 std::string item =
                     Marked(id, LongName(id) + " (" + Hex(id) + ", " + KindName(extra_candidate_kind(id)) + ")");
-                std::string note = StandInNote(id);
 
                 if (ImGui::Selectable(item.c_str(), current == id,
                                       elsewhere ? ImGuiSelectableFlags_Disabled : ImGuiSelectableFlags_None)) {
                     SetPlace(place, id);
                 }
-                if (!note.empty()) {
-                    ImGui::SetItemTooltip("%s", note.c_str());
-                }
+                NoteTooltip(CharacterNote(id));
             }
             ImGui::EndCombo();
-        } else if (current != 0 && !StandInNote(current).empty()) {
-            ImGui::SetItemTooltip("%s", StandInNote(current).c_str());
+        } else if (current != 0) {
+            NoteTooltip(CharacterNote(current));
         }
         ImGui::PopID();
     }
@@ -459,7 +482,7 @@ class ExtraCharactersWindow : public Ship::GuiWindow {
 
             ImGui::TextDisabled("The short name goes between < and >: \"Giant-<Stinger>\" is Giant-Stinger, "
                                 "\"Stinger\" for short.");
-            std::string note = StandInNote(id);
+            std::string note = CharacterNote(id);
 
             if (!note.empty()) {
                 ImGui::PushTextWrapPos(ImGui::GetFontSize() * 40);
@@ -620,11 +643,7 @@ class ExtraCharactersWindow : public Ship::GuiWindow {
                     c->head_from = id;
                     changed = true;
                 }
-                std::string note = StandInNote(id);
-
-                if (!note.empty()) {
-                    ImGui::SetItemTooltip("%s", note.c_str());
-                }
+                NoteTooltip(CharacterNote(id));
                 ImGui::PopID();
             }
             ImGui::EndCombo();
