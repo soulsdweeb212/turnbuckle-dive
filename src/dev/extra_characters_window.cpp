@@ -446,8 +446,12 @@ class ExtraCharactersWindow : public Ship::GuiWindow {
 
         extra_character_defaults(id, &fallback);
         ImGui::PushID(id);
+        // The header shows the character's name, which changes as the player types a new one. ImGui knows a header by
+        // its text unless a fixed key follows ###, and a header it does not know starts closed: without the key, every
+        // letter typed into Name closed the section.
         std::string header = Marked(id, LongName(id)) + " (" + Hex(id) + ", number " +
-                             std::to_string(extra_candidate_number(id)) + ", " + PageName(extra_place_page(place)) + ")";
+                             std::to_string(extra_candidate_number(id)) + ", " + PageName(extra_place_page(place)) +
+                             ")###character";
 
         if (ImGui::CollapsingHeader(header.c_str())) {
             bool changed = false;
