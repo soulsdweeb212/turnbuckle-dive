@@ -902,7 +902,7 @@ int move_viewer_load_profile(uint16_t profile) {
         return 0;
     }
     if (profile == sProfile && sTable != NULL &&
-        (profile != MOVE_SET_PROFILE || sProfileChanges == move_set_changes())) {
+        (move_set_slot_of_profile(profile) < 0 || sProfileChanges == move_set_changes())) {
         return 1;
     }
     if (!sMade && !make_world()) {
@@ -944,7 +944,7 @@ int move_viewer_entry_words(int entry, uint32_t words[6]) {
 }
 
 static uint16_t (*sMoveIds)[MOVE_VIEWER_SLOTS];
-static uint32_t sMoveIdsChanges; /* move_set_changes() when 0x1C7's row was read */
+static uint32_t sMoveIdsChanges; /* move_set_changes() when the edited profiles' rows were read */
 
 /* Reads row p of sMoveIds: the move ids of profile MOVE_VIEWER_FIRST_PROFILE + 3 * p. */
 static void read_move_ids(int p) {
@@ -982,7 +982,9 @@ const uint16_t (*move_viewer_move_ids(void))[MOVE_VIEWER_SLOTS] {
         }
         sMoveIdsChanges = move_set_changes();
     } else if (sMoveIdsChanges != move_set_changes()) {
-        read_move_ids((int)(MOVE_SET_PROFILE - MOVE_VIEWER_FIRST_PROFILE) / 3);
+        for (p = 0; p < MOVE_SET_SLOTS; p++) {
+            read_move_ids((int)(move_set_profile(p) - MOVE_VIEWER_FIRST_PROFILE) / 3);
+        }
         sMoveIdsChanges = move_set_changes();
     }
     return (const uint16_t (*)[MOVE_VIEWER_SLOTS])sMoveIds;

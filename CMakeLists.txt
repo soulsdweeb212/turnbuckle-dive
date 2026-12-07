@@ -202,8 +202,8 @@ endif()
 
 # Our port code, linked into the program and the tests. Besides the ROM check, it holds what the game's C calls in the
 # port: port.h's functions (src/port.c, the handle table in src/slots.c, port_rom_read in src/rom.c, and the game's heap
-# on PC in src/game_heap.c), with the move set that port_res_loaded applies (src/move_set.c). All of it is built even
-# without game code, so CI compiles it with both of its compilers.
+# on PC in src/game_heap.c), with the edited move profiles that port_res_loaded applies (src/move_set.c). All of it is
+# built even without game code, so CI compiles it with both of its compilers.
 add_library(td_core STATIC
     src/rom.c
     src/sha1.c
@@ -508,8 +508,8 @@ if(BUILD_TESTING)
     td_strict(test_music)
     add_test(NAME music COMMAND test_music)
     set_tests_properties(music PROPERTIES SKIP_RETURN_CODE 77)
-    # The move set that port_res_loaded gives profile 0x1C7 (src/move_set.h), with made-up profiles instead of the ROM's
-    # (tests/test_move_set.c says what it checks).
+    # The edited move profiles that port_res_loaded gives the game (src/move_set.h), with made-up profiles instead of
+    # the ROM's (tests/test_move_set.c says what it checks).
     add_executable(test_move_set tests/test_move_set.c)
     target_link_libraries(test_move_set PRIVATE td_core)
     td_strict(test_move_set)

@@ -36,6 +36,7 @@
 #include "ship/window/gui/GuiWindow.h"
 
 #include "extra_file.h"
+#include "move_set.h"
 
 extern "C" {
 #include "extra_characters.h"
@@ -467,8 +468,8 @@ class ExtraCharactersWindow : public Ship::GuiWindow {
             }
             changed |= DrawText(id, 1, "Height", c.height, fallback.height, extra_size_check);
             changed |= DrawText(id, 2, "Weight", c.weight, fallback.weight, extra_size_check);
-            changed |= DrawMovesFrom(&c);
-            changed |= DrawHeadFrom(id, &c);
+            changed |= DrawMoveProfile(&c);
+            changed |= DrawHeadModel(id, &c);
             if (c.has_costumes) {
                 ImGui::TextDisabled("Its costumes are as the game's Costume Change menu left them: %s / %s / %s / %s.",
                                     ShowName(c.costumes[0].name).c_str(), ShowName(c.costumes[1].name).c_str(),
@@ -519,19 +520,47 @@ class ExtraCharactersWindow : public Ship::GuiWindow {
         return true;
     }
 
-    bool DrawMovesFrom(ExtraCharacter* c) {
+    // Move Profile: whose profile, moves and animations it wrestles with. The edited move profiles the player changed
+    // come first while they are on (move_set_offered), then its own and the wrestlers on the pages.
+    bool DrawMoveProfile(ExtraCharacter* c) {
         uint16_t id;
         char name[EXTRA_TEXT];
         std::string preview = "its own";
         bool changed = false;
+        int edited = move_set_slot_of_owner(c->moves_from);
 
         for (int i = 0; extra_page_wrestler(i, &id, name, sizeof(name)); i++) {
             if (id == c->moves_from) {
                 preview = std::string(name) + " (" + Hex(id) + ")";
             }
         }
+        if (edited >= 0) {
+            preview = EditedLabel(edited) + (move_set_offered(edited) ? "" : " (not used: its default moves)");
+        }
         ImGui::SetNextItemWidth(ImGui::GetFontSize() * 14);
-        if (ImGui::BeginCombo("Moves from", preview.c_str())) {
+        if (ImGui::BeginCombo("Move Profile", preview.c_str())) {
+            bool heading = false;
+
+            for (int slot = 0; slot < MOVE_SET_SLOTS; slot++) {
+                uint16_t owner = move_set_owner(slot);
+
+                if (!move_set_offered(slot)) {
+                    continue;
+                }
+                if (!heading) {
+                    ImGui::SeparatorText("Edited move profiles");
+                    heading = true;
+                }
+                ImGui::PushID(slot);
+                if (ImGui::Selectable(EditedLabel(slot).c_str(), owner == c->moves_from)) {
+                    c->moves_from = owner;
+                    changed = true;
+                }
+                ImGui::PopID();
+            }
+            if (heading) {
+                ImGui::SeparatorText("The game's");
+            }
             if (ImGui::Selectable("its own", c->moves_from == 0)) {
                 c->moves_from = 0;
                 changed = true;
@@ -544,14 +573,24 @@ class ExtraCharactersWindow : public Ship::GuiWindow {
             }
             ImGui::EndCombo();
         }
-        ImGui::SetItemTooltip("The wrestler whose profile, moves and animations it wrestles with; it keeps its own\n"
-                              "look, name and sounds. A manager's or valet's own keep it outside the ring, with no\n"
-                              "grapples. Where it comes to ringside with the wrestler it manages, it stays a manager.");
+        ImGui::SetItemTooltip("The profile, moves and animations it wrestles with; it keeps its own look, name and\n"
+                              "sounds. A manager's or valet's own keep it outside the ring, with no grapples. Where it\n"
+                              "comes to ringside with the wrestler it manages, it stays a manager.\n"
+                              "The edited move profiles you changed come first while they are on (Profile Move\n"
+                              "Editor).");
         return changed;
     }
 
-    // The character whose head it wears: any on the pages, a manager or a valet, but not itself (that is its own).
-    bool DrawHeadFrom(uint16_t self, ExtraCharacter* c) {
+    // An edited move profile as Move Profile names it: the name given to it, and its profile.
+    static std::string EditedLabel(int slot) {
+        const char* given = move_set_name(slot);
+
+        return std::string(given[0] != 0 ? given : "Edited profile") + " (" + Hex(move_set_profile(slot)) + ")";
+    }
+
+    // Head Model: the character whose head it wears: any on the pages, a manager or a valet, but not itself (that is its
+    // own).
+    bool DrawHeadModel(uint16_t self, ExtraCharacter* c) {
         uint16_t id;
         char name[EXTRA_TEXT];
         std::string preview = "its own";
@@ -563,7 +602,7 @@ class ExtraCharactersWindow : public Ship::GuiWindow {
             }
         }
         ImGui::SetNextItemWidth(ImGui::GetFontSize() * 14);
-        if (ImGui::BeginCombo("Head from", preview.c_str())) {
+        if (ImGui::BeginCombo("Head Model", preview.c_str())) {
             if (ImGui::Selectable("its own", c->head_from == 0 || c->head_from == self)) {
                 c->head_from = 0;
                 changed = true;

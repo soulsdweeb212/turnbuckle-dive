@@ -23,7 +23,7 @@
  *    and the costumes the game's Costume Change menu left it are put back, as the game's load puts a wrestler's back
  *    from the save (func_800BA4B4). The save has room for the first 64 numbers only, so the port keeps these costumes
  *    in the window's file (port_extra_costumes_changed).
- * 4. With "Head from", its entry in the head lists holds the other character's list in place of its own, so every game
+ * 4. With "Head Model", its entry in the head lists holds the other character's list in place of its own, so every game
  *    function that looks its heads up finds that one: buildPlayerBodyParts (the shapes), func_8000C1B8 (the pictures
  *    and palettes), func_8000C91C, func_8000CFD4 and func_8000BB40 (the head's skin tone, which func_8000B884 gives the
  *    body's bare skin) and func_8000B41C (how many heads the Costume Change menu offers). The lists themselves are not
@@ -36,6 +36,7 @@
 #include "common.h"
 
 #include "extra_characters.h"
+#include "move_set.h"
 
 /* The game's tables (above). Each game file declares them with a view of its own; these follow common.h. */
 extern Nw2IdSubTable D_8003A4F8[];
@@ -323,9 +324,11 @@ const char *extra_size_check(const char *text) {
     return NULL;
 }
 
-/* Whether moves_from names a character a wrestler can borrow from: its own (0), or a wrestler on the game's pages. */
+/* Whether moves_from names a character a wrestler can borrow from: its own (0), a wrestler on the game's pages, or the
+ * owner of an edited move profile (src/move_set.h; whether that one is offered is asked when the match loads it,
+ * port_moves_from). */
 static int moves_ok(u16 moves_from) {
-    return moves_from == 0 || page_wrestler(moves_from);
+    return moves_from == 0 || page_wrestler(moves_from) || move_set_slot_of_owner(moves_from) >= 0;
 }
 
 /* Whether head_from names a character whose head a character can wear: its own (0), a wrestler on the game's pages, a
@@ -765,7 +768,7 @@ static int head_count(void **list) {
     return n;
 }
 
-/* Gives each character in a place the heads of its "Head from" character (that character's own, not ones it borrows
+/* Gives each character in a place the heads of its "Head Model" character (that character's own, not ones it borrows
  * itself), and every other its own. Then a player slot that wears one of these characters, and whose head number its
  * list no longer has, takes the first head, as func_8000C91C and func_8000CFD4 do when they set a slot up: a slot set
  * up just before (its shapes built, its pictures still to load) must not look past the end of its new list. */
@@ -888,8 +891,21 @@ s32 port_extra_number(s32 i) {
 
 s32 port_moves_from(s32 id) {
     int c = candidate_index(id);
+    int slot;
 
-    return c >= 0 && placed(c) ? g_live[c].moves_from : 0;
+    if (c < 0 || !placed(c)) {
+        return 0;
+    }
+    /* An edited move profile it was given that is not offered now (off, not changed, or cannot be used): its default
+     * moves instead. */
+    slot = move_set_slot_of_owner(g_live[c].moves_from);
+    if (slot >= 0 && !move_set_offered(slot)) {
+        ExtraCharacter fallback;
+
+        defaults(c, &fallback);
+        return fallback.moves_from;
+    }
+    return g_live[c].moves_from;
 }
 
 void port_extra_costumes_changed(s32 id) {

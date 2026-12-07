@@ -587,9 +587,9 @@ plays a move does not change it: the profile does. A profile is the set of resou
 "Where the moves are"), and several characters can share one. Choose a profile from the list at the top, or step through
 the 76 profiles with the two arrows beside it. Each profile in the list shows the characters that fight with it, those
 with a name first; one the game has no name for shows its character id (0x1C7 shows 0x20A, a character that no menu
-offers). Profile 0x1C7 plays with the moves the Profile Move Editor gave it (below, "The Profile Move Editor"), loaded
-again after each change, and the text about an entry copied from another profile says which one; the viewer only shows
-them. The entry chosen stays when the profile changes, so one move can be watched profile after profile; when a profile
+offers). The edited move profiles show as the Profile Move Editor made them, whether they are on or off (below, "The
+Profile Move Editor"), loaded again after each change, and the text about an entry copied from another profile says
+which one; the viewer only shows them. The entry chosen stays when the profile changes, so one move can be watched profile after profile; when a profile
 has no animation for that entry, the window says so and shows no picture.
 
 **The list.** It has the move table's 279 entries, with the kind of move each one is and what it is. Without "All
@@ -834,11 +834,14 @@ For each character in a place the window edits:
   "Stinger". Text between `{` and `}` goes into the short name only. A long name holds up to 24 characters and a short
   one up to 10, from the game's font (space to ~).
 - **Height** and **Weight**, as the game writes them (`6'7"`, `300lbs.`), up to 8 characters each.
-- **Moves from**, for a manager or valet: the wrestler whose profile, moves and animations it wrestles with. Its own
+- **Move Profile**, for a manager or valet: the wrestler whose profile, moves and animations it wrestles with. Its own
   profile marks it as a ringside companion (CHARACTERS.md): it starts on the floor, cannot grapple, and the computer
   takes it back out of the ring. By default it borrows from the first wrestler it manages in the game (Jimmy Hart
-  borrows Meng's), or from Sting when it manages no one. It keeps its own look, name and sounds.
-- **Head from**: the character whose head it wears, any wrestler on the pages, a manager or a valet: the face, the
+  borrows Meng's), or from Sting when it manages no one. It keeps its own look, name and sounds. While the edited
+  move profiles are on, the list starts with each one you changed (a move given, a name, or another profile to start
+  from), by the name given to it (below, "The Profile Move Editor"); one turned off, or left unchanged, is not listed,
+  and a character given it goes back to its default moves.
+- **Head Model**: the character whose head it wears, any wrestler on the pages, a manager or a valet: the face, the
   hair and the neck, and the skin tone the head gives the body ([CHARACTERS.md](CHARACTERS.md), "The heads"). It wears
   that head wherever the game builds its 3D model while it has a place: the select screen, the Costume Change menu, a
   match, ringside and the intro. The Costume Change menu then offers that character's heads (its "Mask"), so each
@@ -884,7 +887,7 @@ entry in the game gets a wrestler number of the port's, from 77 up: on PC the ga
 numbers instead of 80. The decompilation's `docs/port.md` ("What port.h provides") names the game functions that ask
 the port: for a manager's moves, the contenders, costumes past the save's 64, and the titles.
 
-Head from needs no game function to ask: the character's entry in the game's head lists (`D_80032B44`) holds the other
+Head Model needs no game function to ask: the character's entry in the game's head lists (`D_80032B44`) holds the other
 character's list instead of its own, so every function that looks its heads up finds that one: `buildPlayerBodyParts`
 the shapes, `func_8000C1B8` the pictures and palettes, the functions that set a player up the skin tone, and
 `func_8000B41C` how many heads the Costume Change menu offers. The lists themselves are shared and stay as they are.
@@ -895,23 +898,60 @@ and whose head number the new list lacks takes the first head, as the game does 
 
 ### The Profile Move Editor
 
-The Profile Move Editor (`src/dev/profile_move_editor.cpp`; F1, Enhancements, Profile Move Editor) changes the moves of
-profile 0x1C7, the one only character 0x20A (Giant-Stinger) fights with, so no other wrestler of the game changes. Extra
-Characters puts him on a select page, and a manager or valet that borrows his moves gets them too. Each entry of 0x1C7's
-move table that starts a move can be given the move another profile has in the same entry, or in another entry of the
-same kind (below, "Which entry takes which move"): the window lists the grapples, strikes, turnbuckle moves and dives,
-and with "All moves" the taunts, poses and counters as well. Each row shows the entry, what it is (the Move Viewer's
-table, `src/dev/move_entries.h`), the move it holds now, with a field for its name and its move id beside it, and under
-"From" where that move comes from: "Its own", a profile with the characters that fight with it, or that and the entry
-it comes from when it is another one. The list under "From" offers only the moves 0x1C7 can take there: when the entry
-has others of its kind, each has a heading, the row's own entry first, and the field at the top finds a profile, a move
-or an entry by what is typed. "Show" plays
-the entry in the Move Viewer, which loads 0x1C7 again after each change and says which entries are copies; the viewer
-only shows, it changes no move. The names are the Move Viewer's (above, "Names"), kept by move id in
-`td-move-info.json`, so a name given in either window shows in both, and in every entry that holds the move; each window
-takes its copy of a name again when the other changes it (`MoveInfoChanges`). "Put every move back" gives every entry
-its own move back. A change shows from the next match: the game loads a wrestler's moves when a match starts
-(`loadPlayerResourceSet`).
+The Profile Move Editor (`src/dev/profile_move_editor.cpp`; F1, Enhancements, Profile Move Editor) edits five of the
+game's profiles, the edited move profiles (`src/move_set.h`). Each is played only by a character the original game
+never puts in a match, one with no name or with the name of someone it does not show (above, "Extra Characters"), so
+no wrestler of the game changes:
+
+| Profile | Played by |
+| :-- | :-- |
+| 0x1C7 | 0x20A, Giant-Stinger (no name in the game) |
+| 0x152 | 0x806, "Ted Debisas", a manager who wears Vincent's head |
+| 0x131 | 0x807, "James Bandenderg", a manager who wears Vincent's head |
+| 0x182 | 0x903, "Jackreen", the intro's Sting |
+| 0x206 | 0x905, Trucker, the intro's truck driver |
+
+The intro shows 0x903 and 0x905 and loads their profiles and animation lists (`func_800C33F4`), but does not take
+their animations from them: with all five profiles replaced by another wrestler's whenever they loaded, the intro's
+first run (6000 frames, a screenshot every 30) was the same to the pixel as without (checked 2026-12-06). It never
+loads their move tables, and the other three profiles not at all. The eleven characters with no name and "Sister
+Sherri" share Sting's profile, so they have none of their own to give.
+
+**Use the edited move profiles** says whether the game gets them. It is off at first, so each can be made ready
+first, and the settings file keeps it (`gProfileMoveEditor.Enabled`); off, the game plays the five profiles as it has
+them.
+(In version 0.2 only 0x1C7 could be edited, and its moves were given with no on/off: they now need it on.)
+**Profile** picks the one to edit. Each has:
+
+- a **Name**, which Extra Characters shows for it (below);
+- **Starts from**: the wrestler's profile it starts from, its base: that profile's values (speed, class, abilities and
+  run-ins, [PROFILES.md](PROFILES.md)), move table and animation list, which the moves given then change. All five
+  start from Giant-Stinger's, 0x1C7 (0x1C7 from its own), and any other wrestler's can be chosen; choosing another
+  keeps the moves given. The four others are managers' and valets' profiles: their own values mark a character that is
+  no wrestler (ability mark `0x20000000000`, with `0x2` and a manager's or valet's stance), which keeps it outside the
+  ring with no grapples ([PROFILES.md](PROFILES.md)). A base's values take their place, so a character that plays one
+  wrestles in the ring as any wrestler, and those profiles are never offered as a base;
+- its moves, as below.
+
+Each entry of the move table that starts a move can be given the move another profile has in the same entry, or in
+another entry of the same kind (below, "Which entry takes which move"): the window lists the grapples, strikes,
+turnbuckle moves and dives, and with "All moves" the taunts, poses and counters as well. Each row shows the entry, what
+it is (the Move Viewer's table, `src/dev/move_entries.h`), the move it holds now, with a field for its name and its
+move id beside it, and under "From" where that move comes from: "Its own" (the base's), a profile with the characters
+that fight with it, or that and the entry it comes from when it is another one. The list under "From" offers only the
+moves the entry can take there: when the entry has others of its kind, each has a heading, the row's own entry first,
+and the field at the top finds a profile, a move or an entry by what is typed. "Show" plays the entry in the Move
+Viewer, which loads the profile again after each change and says which entries are copies; the viewer only shows, it
+changes no move, and it shows the edited profiles even while they are off. The names are the Move Viewer's (above,
+"Names"), kept by move id in `td-move-info.json`, so a name given in either window shows in both, and in every entry
+that holds the move; each window takes its copy of a name again when the other changes it (`MoveInfoChanges`). "Put
+every move back" gives every entry the base's move back. A change shows from the next match: the game loads a
+wrestler's moves when a match starts (`loadPlayerResourceSet`).
+
+Who plays an edited profile: its owner, wherever the game puts it (an Extra Characters place, or `--wrestlers`), and
+any character in an Extra Characters place whose **Move Profile** names it. While the edited profiles are on, that
+list starts with each one you changed, by its name (`move_set_offered`); off, or for one left unchanged, a character
+given one wrestles with its default moves instead (`port_moves_from`, `src/extra_characters.c`).
 
 Which entry takes which move (`kGroups` in `src/move_set.c`): the entries started in the same place and the same way,
 told apart only by strength, button or direction, take each other's moves, from any profile. The game's own profiles
@@ -945,41 +985,48 @@ What comes with a move (`src/move_set.c`):
   (`D_80030570` says where each entry's animations start, the same in every profile), the source's first entry into the
   first of the entry's own group, and so on.
 - A move that leads into a hold names the hold (`unk3A7`: one of the hold entries 0x0EF to 0x10F). The hold comes too:
-  into the same hold entry when 0x1C7 does not need it, else into the first one 0x1C7 does not need, and the move's
-  link is changed to name it. 0x1C7 needs a hold entry that one of its own moves still leads into. Two given moves
+  into the same hold entry when the base does not need it, else into the first one it does not need, and the move's
+  link is changed to name it. The base needs a hold entry that one of its own moves still leads into. Two given moves
   from one profile that lead into one hold share a single copy.
 - Refused, with the reason shown in red: a move whose hold finds no free hold entry; any move of a manager's or a
-  valet's profile, whose entries hold other moves; a strong B grapple of a profile whose B grapples make a combo, as
-  0x1C7's do not, into any entry; an entry the other profile leaves empty; a move of an entry the entry does not take
-  (above), which only a file changed by hand can ask for.
+  valet's profile, whose entries hold other moves; a strong B grapple of a profile whose B grapples make a combo, into
+  any entry, and any move into a strong B grapple of a profile that starts from such a profile, as the game plays those
+  B grapples as a combo; an entry the other profile leaves empty; the base's own move in the same entry, which is the
+  move it has; a move of an entry the entry does not take (above), which only a file changed by hand can ask for.
 - Nothing else of the move changes: its power, damage and the rest are the other profile's. A move that goes on into
-  another one when it ends (`moveCode`) goes on into 0x1C7's own move in the entry the game names, as it names an entry,
+  another one when it ends (`moveCode`) goes on into the base's move in the entry the game names, as it names an entry,
   not a move.
 
 How it reaches the game: the game's loader calls `port_res_loaded` (`src/port.c`) with every resource it loads, and
-for resource 0x1C8 (0x1C7's move table) and 0x1C9 (its animation list) the move set copies its own tables over what
-was loaded (`move_set_loaded`). It builds them from the profiles' tables in the game's archive, without running any of
-the game's code, so the changes work when the game runs from its archive, as in the player's launch; the developer
-modes read the ROM and keep 0x1C7's own moves, unless given `--archive`. With no change nothing is copied, and the
-game plays exactly as it would without the editor.
+for an edited profile's three resources (the profile P, its move table P + 1 and its animation list P + 2) the port
+copies its own over what was loaded (`move_set_loaded`): the base's values, and the table and list built from the
+base and the moves given. It does so only while the edited profiles are on, but for the Move Viewer's own loads,
+which always get them. It builds them from the profiles' tables in the game's archive, without
+running any of the game's code, so the changes work when the game runs from its archive, as in the player's launch;
+the developer modes read the ROM and keep the game's profiles, unless given `--archive`. 0x1C7 with no move given is
+not touched, and the game plays exactly as it would without the editor.
 
-The changes are kept in `td-extra-characters.json`, its `profiles` section (above, "Extra Characters"), written at
-each change:
+The edited profiles are kept in `td-extra-characters.json`, its `profiles` section (above, "Extra Characters"),
+written at each change:
 
 ```json
 {
   "profiles": {
-    "0x1C7": { "moves": { "0x012": { "from": "0x137" }, "0x003": { "from": "0x137", "entry": "0x017" } } }
+    "0x1C7": { "moves": { "0x012": { "from": "0x137" }, "0x003": { "from": "0x137", "entry": "0x017" } } },
+    "0x182": { "name": "Crow", "base": "0x1EE", "moves": { "0x012": { "from": "0x1B2" } } }
   }
 }
 ```
 
-Each key under `moves` is an entry of 0x1C7, `from` the profile its move comes from, and `entry` that profile's entry,
-written only when it is not the key's (a file of v0.2.0, with no `entry`, keeps its meaning). The port reads it as it
-starts; a change it cannot make is left out (the console says why, and the window shows it in red), and that entry
-keeps 0x1C7's own move. Deleting the section gives 0x1C7 its own moves back. The test `move_set`
-(`tests/test_move_set.c`) checks the copies, the holds and the refusals with made-up profiles, and `extra_file`
-(`tests/extra_file/main.cpp`) the file and its renaming.
+Each key is one of the five profiles, written when it has a name, a base other than 0x1C7, or a move given. `name`
+is its name, `base` the profile it starts from (left out for 0x1C7), and each key under `moves` an entry, with
+`from` the profile its move comes from and `entry` that profile's entry, written only when it is not the key's. A file
+of version 0.2, with only 0x1C7 and no `entry`, keeps its meaning. The port reads it as it starts; a change it cannot
+make is left out (the console says why, and the window shows it in red), and that entry keeps the base's move.
+Deleting the section puts every profile back to Giant-Stinger's, with no name and no move given. The test `move_set` (`tests/test_move_set.c`) checks the
+copies, the holds, the refusals, the on/off and a manager's profile that starts from a wrestler's, with made-up
+profiles,
+and `extra_file` (`tests/extra_file/main.cpp`) the file and its renaming.
 
 ### Playing the match
 

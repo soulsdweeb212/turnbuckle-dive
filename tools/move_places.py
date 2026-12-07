@@ -78,7 +78,7 @@ class Game:
             kind = (rid - PROFILE_FIRST) % 3
             if kind == 0:
                 # Profile + 0x38, a 64-bit value: bit 1 or bit 41 makes the character a manager, valet or the like,
-                # with no grapples (func_800BA770).
+                # with no grapples (setUpWrestlerRecord).
                 flags = struct.unpack_from('<Q', data, 0x38)[0]
                 self.wrestler[profile] = not flags & (1 << 1 | 1 << 41)
             elif kind == 1:

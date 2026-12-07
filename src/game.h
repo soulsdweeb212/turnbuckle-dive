@@ -149,7 +149,7 @@ extern void *D_8002EEB0[];
  * change (src/game_sdk.h, game_sdk_scene_changed). */
 extern int16_t D_80038A90;
 /* And where each move-table entry's animations start in a profile's animation list (an index into it), which the move
- * set needs to copy a move's animations into profile 0x1C7's list (src/move_set.h). */
+ * set needs to copy a move's animations into an edited profile's list (src/move_set.h). */
 extern int16_t D_80030570[];
 
 #endif

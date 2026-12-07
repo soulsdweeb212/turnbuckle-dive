@@ -1,9 +1,10 @@
 // td-extra-characters.json, beside the settings file: what the user gave the game's extra characters, each part in a
 // section of its own. "characters" is the Extra Characters window's (each character's name, height and weight, the
 // wrestler it borrows its moves from, the character whose head it wears, its costumes), and "profiles" the Profile
-// Move Editor's (the moves of other profiles given to profile 0x1C7, Giant-Stinger's). Each window reads and writes
-// only its own section and keeps the others as they are. Version 0.1.0 and those before it called the file
-// td-alt-wrestler.json: when only that file is there, it is renamed the first time the file is wanted. C++ only.
+// Move Editor's (the edited move profiles: each one's name, the profile it starts from and the moves given to it).
+// Each window reads and writes only its own section and keeps the others as they are. Version 0.1.0 and those before
+// it called the file td-alt-wrestler.json: when only that file is there, it is renamed the first time the file is
+// wanted. C++ only.
 #ifndef TD_EXTRA_FILE_H
 #define TD_EXTRA_FILE_H
 

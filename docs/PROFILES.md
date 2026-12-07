@@ -10,7 +10,7 @@ profile fight exactly alike; [CHARACTERS.md](CHARACTERS.md) says which character
 
 1. Before a match, `loadPlayerResourceSet` copies each wrestler's profile from the ROM into memory, 64 bytes for each
    player at `D_80070494 + 0x10C`.
-2. `func_800BA770` points the wrestler's match record at that copy (`profile`, at `+0x364`) and turns two of its marks
+2. `setUpWrestlerRecord` points the wrestler's match record at that copy (`profile`, at `+0x364`) and turns two of its marks
    into wrestler flags: "not a wrestler" (flag `0x1`) and "takes double damage" (flag `0x8`).
 3. From then on, the match's code looks up what it needs in the profile at the moment it needs it: the walking speed
    when the wrestler walks, attack and defence when a move lands, the dive marks when a dive is asked for, and so on.
@@ -60,8 +60,8 @@ it, the button does something else. "Special" means the wrestler's special is re
 | Mark | What it gives | Code | Sure? |
 | :-- | :-- | :-- | :-- |
 | `0x1` | a chain of moves with B from a strong front grapple | `func_800D00FC` | proven |
-| `0x2` | takes double damage; it also keeps the wrestler out of reversals, lock-ups and double teams | `func_800BA770` | proven |
-| `0x4` to `0x100` | its stance and basic animations: the highest of these marks counts. Managers have `0x80`, valets `0x100`. | `func_800D4D44` | proven |
+| `0x2` | takes double damage; it also keeps the wrestler out of reversals, lock-ups and double teams | `setUpWrestlerRecord` | proven |
+| `0x4` to `0x100` | its stance and basic animations: the highest of these marks counts. Managers have `0x80`, valets `0x100`. | `pickStanceAnimation` | proven |
 | `0x400` | an Irish whip does not swing it | `func_800BCA10` | guess |
 | `0x800`, `0x1000` | a dive over the ropes to an opponent on the floor; with `0x1000` from further away | `func_800B5730` | likely |
 | `0x2000`, `0x8000`, `0x10000` | its own way of climbing into the ring from the apron while its health is good (another animation) | `runRingClimb` | proven |
@@ -77,7 +77,7 @@ it, the button does something else. "Special" means the wrestler's special is re
 | `0x80000000` | another running dive | `func_800DD6B4` | proven |
 | `0x400000000` | the lock-up, when both wrestlers have it and both are healthy | `updateEntityPairInteraction` | proven |
 | `0x4000000000`, `0x8000000000` | comes to the ring holding an object | `func_800E1920` | likely |
-| `0x20000000000` | not a wrestler: a manager or valet (wrestler flag `0x1`) | `func_800BA770` | proven |
+| `0x20000000000` | not a wrestler: a manager or valet (wrestler flag `0x1`) | `setUpWrestlerRecord` | proven |
 | `0x100000000000` to `0x800000000000` | special grapples: on an opponent walking up, on the move, after catching one off the ropes, across the ropes | `isEntityActionEligible` | proven |
 | `0x4000000000000`, `0x8000000000000` | special top-rope move, special springboard | `isEntityActionEligible` | proven |
 

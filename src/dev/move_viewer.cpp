@@ -145,6 +145,14 @@ MoveViewerPlace EstimatedPlace(int entry) {
 
 uint16_t MoveIdOf(int entry);
 
+// The profile whose entries an entry of `profile` is like: for an edited move profile that is set up, the wrestler's
+// profile it starts from (src/move_set.h; a manager's own entries are other moves), else `profile` itself.
+uint16_t KindProfile(uint16_t profile) {
+    int slot = move_set_slot_of_profile(profile);
+
+    return slot >= 0 && move_set_ready(slot) && move_set_base_problem(slot) == nullptr ? move_set_base(slot) : profile;
+}
+
 // Where the receiver starts in step `step` of entry `entry` of profile `profile`, the loaded one (MoveIdOf reads its
 // table), and in *how a few words on where that comes from. The place of a step belongs to its move: the same move id
 // starts the two at the same place in every profile, within a unit or two. So: the place the matches measured for the
@@ -168,7 +176,7 @@ MoveViewerPlace PlaceOf(int entry, int step, uint16_t profile, const char** how)
         p = FindStep(kEntryPlaces, entry, step);
     }
     if (p == nullptr) {
-        EntryKind k = KindOf(entry, profile);
+        EntryKind k = KindOf(entry, KindProfile(profile));
 
         *how = "no match played this entry: as for another entry of its kind";
         for (int e = k.first; e <= k.last && p == nullptr; e++) {
@@ -294,13 +302,14 @@ int ShownEntry() {
 }
 
 bool ShownPaired() {
-    return gState.entry >= 0 && Paired(gState.entry, KindOf(gState.entry, gState.profile).kind);
+    return gState.entry >= 0 && Paired(gState.entry, KindOf(gState.entry, KindProfile(gState.profile)).kind);
 }
 
-// Loads the profile's tables when it changes, or when the Profile Move Editor has changed profile 0x1C7's moves
+// Loads the profile's tables when it changes, or when the Profile Move Editor has changed an edited move profile
 // (src/move_set.h), and the shown entry's animations when it changes. False while the scene cannot be made.
 bool Ready() {
-    bool changed = gState.profile == MOVE_SET_PROFILE && gState.loadedChanges != move_set_changes();
+    bool changed =
+        move_set_slot_of_profile(gState.profile) >= 0 && gState.loadedChanges != move_set_changes();
 
     if (gState.loaded != gState.profile || changed) {
         if (!move_viewer_load_profile(gState.profile)) {
@@ -594,7 +603,7 @@ class MoveViewerWindow : public Ship::GuiWindow {
         ImGui::TableSetupScrollFreeze(0, 1);
         ImGui::TableHeadersRow();
         for (int entry = 0; entry < MOVE_VIEWER_SLOTS; entry++) {
-            EntryKind k = KindOf(entry, gState.profile);
+            EntryKind k = KindOf(entry, KindProfile(gState.profile));
             bool unfilled = !move_viewer_entry_filled(entry);
             bool empty = move_viewer_entry_animations(entry, nullptr, 0) == 0;
             char id[8];
@@ -649,7 +658,7 @@ class MoveViewerWindow : public Ship::GuiWindow {
         if (gState.entry < 0) {
             return "The pose of the menus. Choose a move in the list.";
         }
-        EntryKind k = KindOf(gState.entry, gState.profile);
+        EntryKind k = KindOf(gState.entry, KindProfile(gState.profile));
         // The holder's code (func_800CBE28) and the held one's (func_800CA758) play the hold, then one ending.
         bool hold = gState.entry >= 0x0EF && gState.entry <= 0x10F && Steps() > 1;
         char text[600];
@@ -657,7 +666,9 @@ class MoveViewerWindow : public Ship::GuiWindow {
         MoveSetOrigin origin;
         char given[120] = "";
 
-        if (gState.loaded == MOVE_SET_PROFILE && move_set_origin(gState.entry, &origin)) {
+        int slot = move_set_slot_of_profile(gState.loaded);
+
+        if (slot >= 0 && move_set_origin(slot, gState.entry, &origin)) {
             std::snprintf(given, sizeof given, "\nGiven in the Profile Move Editor: a copy of entry 0x%03X of profile "
                           "0x%03X.", origin.entry, origin.from);
         }

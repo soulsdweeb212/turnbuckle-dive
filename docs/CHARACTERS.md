@@ -128,7 +128,7 @@ Characters share lists. The characters the original game never puts in a match w
 manager `0x801`, both Eric Bischoff, share one list. Of the 137 face pictures the heads use, only two belong to no
 character the game puts in a match: `0x20A`'s and the truck driver's (`0x905`, `0x906`).
 
-Extra Characters' **Head from** ([GAME_CODE.md](GAME_CODE.md), "Extra Characters") gives a character in a place the
+Extra Characters' **Head Model** ([GAME_CODE.md](GAME_CODE.md), "Extra Characters") gives a character in a place the
 heads of another.
 
 ## The list

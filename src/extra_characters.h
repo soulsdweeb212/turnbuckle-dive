@@ -9,11 +9,11 @@
  * else of a page changes, so a page with no extra place in use is the original's.
  *
  * A manager or valet has no grapples and stays outside the ring (its own profile marks it as a ringside companion), so
- * in a place it wrestles with the profile, moves and animations of a wrestler it borrows them from ("Moves from"). It
+ * in a place it wrestles with the profile, moves and animations of a wrestler it borrows them from ("Move Profile"). It
  * keeps its own look, name and sounds. Where a singles match brings it to ringside with the wrestler it manages, it
  * stays a manager, as in the original game.
  *
- * Any of them can also wear another character's head ("Head from"): its face, hair and neck, and the skin tone the
+ * Any of them can also wear another character's head ("Head Model"): its face, hair and neck, and the skin tone the
  * head gives the body. It wears it wherever the game builds its 3D model while it has a place (a match, ringside, the
  * intro), and the game's Costume Change menu then offers that character's heads. The select screen's picture of it
  * stays its own.
@@ -70,7 +70,9 @@ typedef struct {
     char name[EXTRA_TEXT];
     char height[EXTRA_TEXT]; /* as the game writes it: 6'7" */
     char weight[EXTRA_TEXT]; /* 300lbs. */
-    /* The character whose profile, moves and animations it wrestles with, 0 for its own. */
+    /* The character whose profile, moves and animations it wrestles with, 0 for its own: a wrestler on the pages, or
+     * the owner of an edited move profile (src/move_set.h), which gives that profile while it is offered, else the
+     * defaults' moves. */
     uint16_t moves_from;
     /* The character whose heads it wears (face, hair and neck, and the skin tone they give its body), 0 for its own. */
     uint16_t head_from;
