@@ -414,10 +414,10 @@ if(TD_GAME_CODE)
         target_link_libraries(td_game_functions PUBLIC td_game_vars)
         td_strict(td_game_functions)
 
-        # Extra Characters (src/extra_characters.h): the work in the game's own tables, so it is compiled with the
-        # game's settings and headers, like src/dev/dev_records.c. The game's files call its port.h functions, so it
-        # goes wherever the SDK goes.
-        add_library(td_extra_characters STATIC src/extra_characters.c)
+        # Extra Characters (src/extra_characters.h) and the championship's draw settings (src/championship_draw.h): the
+        # work in the game's own tables, so they are compiled with the game's settings and headers, like
+        # src/dev/dev_records.c. The game's files call their port.h functions, so they go wherever the SDK goes.
+        add_library(td_extra_characters STATIC src/extra_characters.c src/championship_draw.c)
         td_game_code(td_extra_characters)
         target_include_directories(td_extra_characters PRIVATE src)
         target_compile_options(td_extra_characters PRIVATE ${TD_GAME_WARNINGS})

@@ -17,6 +17,7 @@
 #include <string.h>
 
 #include "audio/sound.h"
+#include "championship_draw.h"
 #include "game.h"
 #include "game_sdk.h"
 #include "game_vars.h"
@@ -101,6 +102,9 @@ void game_sdk_set_championship_matches(int matches) {
 }
 
 int32_t port_championship_matches(void) {
+    /* func_800B0774 asks it last, when the run's opponents are drawn: the championship's Extended pool finishes them
+     * there (src/championship_draw.h). */
+    championship_draw_done();
     return g_championship_matches;
 }
 

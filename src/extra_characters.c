@@ -656,6 +656,31 @@ static int placed(int c) {
     return 0;
 }
 
+/* Whether candidate c, in a place, wrestles in the ring (extra_ring_number). */
+static int in_ring(int c) {
+    int slot;
+
+    if (c == 0 || c >= FIRST_STING_PROFILE || kCandidates[c] == 0x904 || port_moves_from(kCandidates[c]) != 0) {
+        return 1;
+    }
+    slot = move_set_slot_of_owner(kCandidates[c]);
+    return slot >= 0 && move_set_in_use(slot);
+}
+
+int extra_ring_number(int i) {
+    int n = 0;
+    int p;
+
+    for (p = 0; p < EXTRA_PLACES; p++) {
+        int c = place_character(p);
+
+        if (c >= 0 && in_ring(c) && n++ == i) {
+            return candidate_number(c);
+        }
+    }
+    return 0;
+}
+
 /* The name entry with a number, as func_8002BAB8 finds it: the first in tables 0 to 10, else the blank D_8003A59C. */
 static const Nw2NameEntry *entry_of_number(int number) {
     int k, j;
@@ -874,20 +899,6 @@ void extra_characters_apply(void) {
 }
 
 /* ---- The functions the game's code calls (port.h) ---- */
-
-s32 port_extra_number(s32 i) {
-    int n = 0;
-    int p;
-
-    for (p = 0; p < EXTRA_PLACES; p++) {
-        int c = place_character(p);
-
-        if (c >= 0 && n++ == i) {
-            return candidate_number(c);
-        }
-    }
-    return 0;
-}
 
 s32 port_moves_from(s32 id) {
     int c = candidate_index(id);

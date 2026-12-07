@@ -136,6 +136,14 @@ void extra_character_defaults(uint16_t id, ExtraCharacter *out);
 /* Whether a change waits for extra_characters_apply. */
 int extra_characters_pending(void);
 
+/* The wrestler number of the i-th character in a place (counted from 0) that wrestles in the ring, 0 past the last:
+ * Giant-Stinger and the eleven with Sting's profile always; a manager or valet when its Move Profile is another's
+ * (port_moves_from), or when its own profile is a wrestler's: Sister Sherri's is Sting's, and the four that own an
+ * edited move profile play it, made from a wrestler's, while it is in use (move_set_in_use). A manager or valet that
+ * plays its own profile stays outside the ring, so it is not one. The championship's Extended pool draws from them
+ * (src/championship_draw.h). */
+int extra_ring_number(int i);
+
 /* Puts the characters in their places on the pages, or takes them off, as set, with their names, costumes and heads;
  * then gives back the original holder of any title held by a character no page has any more. Only between two of the
  * game's frames while the menus run, or before the game boots: a match looks the name entries up as it goes. Does

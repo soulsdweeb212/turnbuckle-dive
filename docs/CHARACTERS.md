@@ -69,7 +69,8 @@ tables `0x0B` and `0x0C` instead (`func_800B0DD4`, for a title with flag `0x2000
 WCW 4 wrestlers they hold Benoit (WCW 1), Disco Inferno (WCW 2), La Parka (WCW 3), Kidman and Lodi (Raven's Flock). The
 managers' and valets' tables carry the Cruiserweight 2 logo (`0x0C4`). In the port, F1, Enhancements, Championship,
 "Cruiserweight: all groups" makes the Cruiserweight championship show the 9 pages instead, so a wrestler of any group
-can enter it; its contenders are still drawn from its 14 cruiserweights.
+can enter it; its contenders are still drawn from its 14 cruiserweights (and, with Championship's "Extended pool",
+the EWF and DAW wrestlers; `docs/GAME_CODE.md`).
 
 A page shows nine wrestlers at most. nWo Red, EWF and DAW have room (5, 6 and 6) and no wrestler to unlock, so the
 port's Extra Characters (F1, Enhancements) can add up to 4, 3 and 3 characters under their lists, from those the game

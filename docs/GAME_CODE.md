@@ -473,18 +473,43 @@ without a depth buffer, so that order alone decides which object covers which.
   (`gCruiserweightAllGroups`; off, as in the original game) lets a wrestler of any group enter the Cruiserweight title:
   its character select shows the 9 pages the other titles show in place of its own two (`docs/CHARACTERS.md`, "The
   groups"), while its 8 contenders are still drawn from its list of 14 cruiserweights (`port_cruiserweight_all_groups`).
-  Without a window (`--headless`, the tests) a run has 9 matches and the Cruiserweight title keeps its own pages. Its
-  Debug menu opens the Match Inspector, the Player Console (below, "The Player Console"), the Move Viewer (below, "The
-  Move Viewer"), the Sound Test and LibUltraShip's Console, Stats and Gfx Debugger. At the bar's right-hand end, Quit
-  closes the window and ends the program, and Reset starts the program again with the same options, so the game boots
-  afresh (as the Boot setting says), as after a console's reset button (Ctrl+R and the console's `reset` do the same).
-  The game cannot be started over inside the program: its boot loop never returns, and its variables have changed since
-  the ROM filled them. While the bar shows, the mouse cursor stays visible; otherwise it hides a few seconds after the
-  mouse last moved, except under a debugger, where it always stays visible (stopped at a breakpoint, the program runs no
-  frames that could show it again), and under WSL. Under WSL the window opens on WSLg's Wayland display: on its X11
-  display no cursor shows over the window (`src/context.cpp`; setting `SDL_VIDEO_DRIVER=x11` chooses X11 anyway). The
-  Gfx Debugger's Debug button holds the match on its current frame and lists the frame's commands as a tree; clicking
-  one draws the frame only up to it. Resume Game lets the match go on.
+  Its "Extended pool" box (`gChampionshipExtendedPool`; off, as in the original game) lets a U.S., World or TV title run
+  also draw the EWF and DAW wrestlers (the game's made-up promotions, which every one of those titles leaves out), the
+  seven the game unlocks (Curt Hennig, Kidman, Meng, Barbarian, Roddy Piper, Kanyon, Wrath) once unlocked, for a title
+  that leaves them out, and the characters in Extra Characters' places that have in-ring wrestling move profiles (not a
+  manager or valet that plays its own profile). It lets a Cruiserweight run also draw the EWF and DAW wrestlers, and a
+  Tag Team run eight EWF and DAW teams: AKI man & THQ man (AKI man in his second costume), Executioner & Dr. Frank,
+  Jekel & Maya Inca Boy, Shogun & Executioner, Shogun & Dr. Frank, Hawk Hana & Han Zo Mon, Dake Ken & Brickowski, Kim
+  Chee & Ming Chee. The added get the chances of one group: each run the port picks as many of them as an average group
+  of the title's own contenders (or teams) has, and only those can be drawn, so a run has about one of them, as it has
+  about one of each group; the picked teams never share a wrestler. The port does it without changing the game's code:
+  it points each title at a copy of its list (the U.S., World and TV titles' list of who is left out, less the picked;
+  the Cruiserweight's contenders and the Tag Team's teams, with the picked added), hands the picked characters of the
+  places to the draw through `port_extra_number`, and puts THQ man's costume on when the draw is done
+  (`src/championship_draw.c`; `src/championship_draw.h` explains the game's draw). The game's shuffle (`guRandom`, two
+  values a swap, as many swaps as it has to draw from) changes nothing when 8, 16, 32 or 64 are left to draw from:
+  `guRandom`'s values, taken modulo such a number, repeat with that period, so it makes the same swaps twice and each
+  undoes itself, and the run meets the first 8 in the game's order every time: in a Tag Team run whose player's two
+  wrestlers are a team of the list, all unlocked (16 teams left), or a U.S. title run with one of the seven still locked
+  and 32 left; and where it does shuffle, some contenders come up more often than others. Its "Fix opponent shuffle" box
+  (`gChampionshipShuffleFix`; off, as in the original game) fixes it: when the game has drawn a run's opponents, the
+  port draws them again from the same wrestlers or teams, fairly with its own random numbers (from
+  `port_championship_matches`, which the draw asks last), and the game's own random numbers go on as without it. The
+  Extended pool has the fix on too, since it changes how many there are to draw from: while the pool is on, the box
+  shows ticked and greyed, and the player's own choice is kept for when it is off. A run draws its 8 opponents once,
+  when it starts, so both boxes, ticked during a run, take effect from the next run. Without a window (`--headless`, the
+  tests) a run has 9 matches, the Cruiserweight title keeps its own pages, the pool is the original's and so is the
+  draw. Its Debug menu opens the Match Inspector, the Player Console (below, "The Player Console"), the Move Viewer
+  (below, "The Move Viewer"), the Sound Test and LibUltraShip's Console, Stats and Gfx Debugger. At the bar's right-hand
+  end, Quit closes the window and ends the program, and Reset starts the program again with the same options, so the
+  game boots afresh (as the Boot setting says), as after a console's reset button (Ctrl+R and the console's `reset` do
+  the same). The game cannot be started over inside the program: its boot loop never returns, and its variables have
+  changed since the ROM filled them. While the bar shows, the mouse cursor stays visible; otherwise it hides a few
+  seconds after the mouse last moved, except under a debugger, where it always stays visible (stopped at a breakpoint,
+  the program runs no frames that could show it again), and under WSL. Under WSL the window opens on WSLg's Wayland
+  display: on its X11 display no cursor shows over the window (`src/context.cpp`; setting `SDL_VIDEO_DRIVER=x11` chooses
+  X11 anyway). The Gfx Debugger's Debug button holds the match on its current frame and lists the frame's commands as a
+  tree; clicking one draws the frame only up to it. Resume Game lets the match go on.
 - Closing the window ends the program.
 
 The inspector only reads the game's records, through `src/dev/dev_records.c`, which is compiled with the game's
@@ -873,16 +898,16 @@ only your own text and choices, no data from the ROM.
 A change takes effect between two of the game's frames while the menus run. During a match it waits until the match
 ends, because a match looks the name entries up as it goes.
 
-A character in a place is a wrestler like the others: a championship run can draw it as a contender (but for the
-Cruiserweight title, whose contenders stay its 14 cruiserweights), a battle royal can bring it in, and it can win a
-title. When a title is held by a character no page has any more (the setting turned off, or its place given to
-another), the title goes back to its original holder, as a new save has it: when the save loads, and when the setting
-changes.
+A character in a place is a wrestler like the others: with the Championship's "Extended pool" on, a U.S., World or TV
+title run can draw it as a contender when it has an in-ring wrestling move profile (above, the F1 menu), a battle royal
+can bring it in, and it can win a title. When a title is held by a character no page has any more (the setting turned
+off, or its place given to another), the title goes back to its original holder, as a new save has it: when the save
+loads, and when the setting changes.
 
 How it works (`src/extra_characters.c`): each character in a place gets a name entry of the port's, and the page's name
 table points at a list of the port's, the page's own entries followed by the extra ones, its count grown by as many.
 With the setting off the table points at the game's own list again. Every game function that goes through the pages
-sees them: the select screen, the battle royal's line-up and the championship's contenders. A character with no name
+sees them: the select screen and the battle royal's line-up. A character with no name
 entry in the game gets a wrestler number of the port's, from 77 up: on PC the game's costume memory has room for 96
 numbers instead of 80. The decompilation's `docs/port.md` ("What port.h provides") names the game functions that ask
 the port: for a manager's moves, the contenders, costumes past the save's 64, and the titles.

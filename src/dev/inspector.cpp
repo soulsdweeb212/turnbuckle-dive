@@ -53,6 +53,7 @@
 #include "game_sdk.h"
 #include "graphics_settings.h"
 #include "costume_colours.h"
+#include "championship_draw.h"
 #include "extra_characters_window.h"
 #include "profile_move_editor.h"
 #include "move_viewer.h"
@@ -72,6 +73,10 @@
 #include "ship/window/gui/GameOverlay.h"
 #include "ship/window/gui/Gui.h"
 #include "ship/window/gui/GuiWindow.h"
+
+extern "C" {
+#include "game_vars.h" // game_vars_overlay
+}
 
 namespace {
 
@@ -350,6 +355,12 @@ constexpr const char* kChampionshipMatches = "gChampionshipMatches";
 // The settings file's name for entrants of any group in the Cruiserweight title
 // (game_sdk_set_cruiserweight_all_groups): 1 open, 0 (the default) as in the original game.
 constexpr const char* kCruiserweightAllGroups = "gCruiserweightAllGroups";
+// The settings file's name for the championship's Extended pool (src/championship_draw.h): 1 on, 0 (the default) the
+// original game's opponents.
+constexpr const char* kChampionshipExtendedPool = "gChampionshipExtendedPool";
+// The settings file's name for the championship's opponent shuffle fix (src/championship_draw.h): 1 on, 0 (the
+// default) the original game's draw.
+constexpr const char* kChampionshipShuffleFix = "gChampionshipShuffleFix";
 // The settings file's name for how the game boots (dev_inspector_boot_screen): DEV_BOOT_SCREEN_ORIGINAL or
 // DEV_BOOT_SCREEN_TURNBUCKLE_DIVE.
 constexpr const char* kBootScreen = "gBootScreen";
@@ -407,6 +418,42 @@ void DrawEnhancements() {
                               "the 9 pages the other titles show, in place of its two Cruiserweight pages. The\n"
                               "opponents are still the title's 14 cruiserweights (the original game: off). From the\n"
                               "next Cruiserweight run.");
+
+        bool extended = cvars->GetInteger(kChampionshipExtendedPool, 0) != 0;
+
+        if (ImGui::Checkbox("Extended pool", &extended)) {
+            cvars->SetInteger(kChampionshipExtendedPool, extended ? 1 : 0);
+            cvars->Save();
+            championship_draw_set_extended_pool(extended ? 1 : 0);
+        }
+        ImGui::SetItemTooltip("Lets U.S., World and TV title runs also draw the EWF and DAW wrestlers, the seven the\n"
+                              "game unlocks (once unlocked) where a title leaves them out, and the Extra Characters\n"
+                              "that have in-ring wrestling move profiles; the Cruiserweight title the EWF and DAW\n"
+                              "wrestlers; and the Tag Team title eight EWF and DAW teams. Together they come up about\n"
+                              "as often as one group does, and every run is shuffled fairly (Fix opponent shuffle).\n"
+                              "Off: the original game's opponents. From the next run.");
+
+        // The shuffle fix. The Extended pool has it on too (src/championship_draw.h): while the pool is on the box shows
+        // ticked and greyed, as Ship of Harkinian shows an option another implies, and the player's own choice is kept
+        // for when the pool is off. Its note shows on a greyed box too.
+        bool fix = cvars->GetInteger(kChampionshipShuffleFix, 0) != 0;
+        bool shown = fix || extended;
+
+        ImGui::BeginDisabled(extended);
+        if (ImGui::Checkbox("Fix opponent shuffle", &shown) && !extended) {
+            cvars->SetInteger(kChampionshipShuffleFix, shown ? 1 : 0);
+            cvars->Save();
+            championship_draw_set_shuffle_fix(shown ? 1 : 0);
+        }
+        ImGui::EndDisabled();
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip | ImGuiHoveredFlags_AllowWhenDisabled)) {
+            ImGui::SetTooltip("%s%s",
+                              "The game's shuffle does nothing when it has exactly 8, 16, 32 or 64 wrestlers or teams\n"
+                              "to draw from: such a run always meets the same 8, in the game's order (a Tag Team run\n"
+                              "with 16 teams left). On: the port shuffles every run's opponents fairly, from the same\n"
+                              "wrestlers or teams. Off: the original game's draw. From the next run.",
+                              extended ? "\nOn while the Extended pool is on." : "");
+        }
         ImGui::EndMenu();
     }
 }
@@ -612,6 +659,8 @@ extern "C" int dev_inspector_start(void) {
     // The game's settings, kept in the settings file: read now, and changed from the Enhancements menu.
     game_sdk_set_championship_matches(cvars->GetInteger(kChampionshipMatches, 9));
     game_sdk_set_cruiserweight_all_groups(cvars->GetInteger(kCruiserweightAllGroups, 0));
+    championship_draw_set_extended_pool(cvars->GetInteger(kChampionshipExtendedPool, 0));
+    championship_draw_set_shuffle_fix(cvars->GetInteger(kChampionshipShuffleFix, 0));
     td::AddDebugMenu(gLus.window,
                      { "Match Inspector", td::kPlayerConsoleWindow, td::kMoveViewerWindow,
                        td::kSoundTestWindow },
@@ -654,6 +703,9 @@ extern "C" void dev_inspector_frame(void* user) {
     }
     td::PlayerConsoleGameFrame();
     td::ExtraCharactersGameFrame();
+    if (game_vars_overlay() == 1) {
+        championship_draw_frame(); // the championship's Extended pool picks between runs, while the menus run
+    }
     // At 60 pictures a second, first the one halfway from the frame before; where nothing can be blended, this frame's
     // own in its place (src/frame_blend.h).
     auto start = std::chrono::steady_clock::now();
