@@ -17,7 +17,8 @@
 //
 // The stand-ins (extra_stand_in: 0x806, 0x807, 0x903, 0x904, 0x905), whose names in the game's data are of someone
 // they do not show, have a * after their names wherever the window lists them, and a note saying who each one is.
-// Giant-Stinger (0x20A), whose name is Turnbuckle Dive's, has ** and a note saying why (kGiantStingerNote).
+// Giant-Stinger (0x20A), whose name is Turnbuckle Dive's, has ** and a footnote saying why (kGiantStingerNote), which
+// its section shows too.
 #include "extra_characters_window.h"
 
 #include <cctype>
@@ -142,13 +143,13 @@ std::string CharacterNote(uint16_t id) {
     return note;
 }
 
-// A note as the tooltip of the item drawn last, wrapped, since Giant-Stinger's is long; none when it is empty.
-void NoteTooltip(const std::string& note) {
-    if (!note.empty() && ImGui::BeginItemTooltip()) {
-        ImGui::PushTextWrapPos(ImGui::GetFontSize() * 32);
-        ImGui::TextUnformatted(note.c_str());
-        ImGui::PopTextWrapPos();
-        ImGui::EndTooltip();
+// A stand-in's note as the tooltip of the item drawn last. Giant-Stinger's note is too long for one: it is the footnote
+// under the places and the note in its section (the user, 2026-12-07).
+void NoteTooltip(uint16_t id) {
+    std::string note = id == kGiantStinger ? std::string() : CharacterNote(id);
+
+    if (!note.empty()) {
+        ImGui::SetItemTooltip("%s", note.c_str());
     }
 }
 
@@ -430,25 +431,33 @@ class ExtraCharactersWindow : public Ship::GuiWindow {
             if (ImGui::Selectable("(none)", current == 0)) {
                 SetPlace(place, 0);
             }
-            for (int i = 0; i < EXTRA_CANDIDATES; i++) {
-                uint16_t id = extra_candidate(i);
-                bool elsewhere = false;
+            // The managers and the valets, then the wrestlers with no name in the game, Giant-Stinger at their head
+            // (the user, 2026-12-07). The game's own order (extra_candidate) puts Giant-Stinger first, and the numbers
+            // the characters get follow it, so only the list changes.
+            for (int unnamed = 0; unnamed < 2; unnamed++) {
+                for (int i = 0; i < EXTRA_CANDIDATES; i++) {
+                    uint16_t id = extra_candidate(i);
+                    bool elsewhere = false;
 
-                for (int q = 0; q < EXTRA_PLACES; q++) {
-                    elsewhere |= q != place && places[q] == id;
-                }
-                std::string item =
-                    Marked(id, LongName(id) + " (" + Hex(id) + ", " + KindName(extra_candidate_kind(id)) + ")");
+                    if ((extra_candidate_kind(id) == EXTRA_KIND_UNNAMED) != (unnamed == 1)) {
+                        continue;
+                    }
+                    for (int q = 0; q < EXTRA_PLACES; q++) {
+                        elsewhere |= q != place && places[q] == id;
+                    }
+                    std::string item =
+                        Marked(id, LongName(id) + " (" + Hex(id) + ", " + KindName(extra_candidate_kind(id)) + ")");
 
-                if (ImGui::Selectable(item.c_str(), current == id,
-                                      elsewhere ? ImGuiSelectableFlags_Disabled : ImGuiSelectableFlags_None)) {
-                    SetPlace(place, id);
+                    if (ImGui::Selectable(item.c_str(), current == id,
+                                          elsewhere ? ImGuiSelectableFlags_Disabled : ImGuiSelectableFlags_None)) {
+                        SetPlace(place, id);
+                    }
+                    NoteTooltip(id);
                 }
-                NoteTooltip(CharacterNote(id));
             }
             ImGui::EndCombo();
         } else if (current != 0) {
-            NoteTooltip(CharacterNote(current));
+            NoteTooltip(current);
         }
         ImGui::PopID();
     }
@@ -642,7 +651,7 @@ class ExtraCharactersWindow : public Ship::GuiWindow {
                     c->head_from = id;
                     changed = true;
                 }
-                NoteTooltip(CharacterNote(id));
+                NoteTooltip(id);
                 ImGui::PopID();
             }
             ImGui::EndCombo();
