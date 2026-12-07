@@ -171,7 +171,7 @@ heads of another.
 | `0x207` | Curt Hennig | Hennig | nWo White | `0x17C` |  |
 | `0x208` | Konnan | K-Dawg | nWo Red | `0x1A0` |  |
 | `0x209` | Scott Norton | Norton | nWo White | `0x1C4` |  |
-| `0x20A` |  |  |  | `0x1C7` | no name in the game, so we call it Giant-Stinger: Sting's white-face head on a big guy dressed like Giant. It's a full wrestler with its own profile, moves and animations (close to Sting's), so it was the template for Extra Characters, and the edited move profiles start from its profile |
+| `0x20A` |  |  |  | `0x1C7` | no name in the game, so we call it Giant-Stinger: Sting's head model with Giant's single-arm singlet. It's a complete-ish wrestler with its own profile, moves and animations (close to Sting's), so it was the template for Extra Characters, and the edited move profiles start from its profile |
 | `0x20B` |  |  |  | `0x1F7` | no name; Sting's profile, moves and animations |
 | `0x20C` | Brian Adams | Adams | nWo White | `0x146` |  |
 | `0x20D` | Eric Bischoff | Bischoff | nWo White | `0x13A` | takes double damage (profile bit 0x2) |

@@ -53,9 +53,9 @@ constexpr const char* kEnabled = "gExtraCharacters.Enabled";
 // Giant-Stinger: the game has no name for 0x20A, so its name is the user's (2026-12-03). The window marks it with **.
 constexpr uint16_t kGiantStinger = 0x20A;
 constexpr const char* kGiantStingerNote =
-    "** Giant-Stinger is Turnbuckle Dive's name for 0x20A, a wrestler the game never offers or names: Sting's "
-    "white-face head on a big body like The Giant's. A complete wrestler with a look and profile of its own (0x1C7), "
-    "it was the template Extra Characters began with, and the edited move profiles start from its profile.";
+    "** Giant-Stinger is Turnbuckle Dive's name for 0x20A, a wrestler the game never offers or names: Sting's head "
+    "model with The Giant's single-arm singlet. A complete-ish wrestler with a look and profile of its own (0x1C7), it "
+    "was the template Extra Characters began with, and the edited move profiles start from its profile.";
 
 std::string PlaceCvar(int place) {
     return "gExtraCharacters.Place" + std::to_string(place + 1);
@@ -386,8 +386,7 @@ class ExtraCharactersWindow : public Ship::GuiWindow {
             DrawPlace(p, places);
         }
         ImGui::PushTextWrapPos(0.0f);
-        ImGui::TextDisabled("* A stand-in: the game's data names it after someone it does not show (point at it for "
-                            "who it is).");
+        ImGui::TextDisabled("* A named character that was never fully developed.");
         ImGui::TextDisabled("%s", kGiantStingerNote);
         ImGui::PopTextWrapPos();
         ImGui::SeparatorText("The characters in the places");
