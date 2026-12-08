@@ -18,120 +18,239 @@ must supply your own legally obtained copy of the game's ROM; on its first launc
 Turnbuckle Dive is a fan project. It is not affiliated with or endorsed by THQ, AKI Corporation, Nintendo, WWE or
 any rights holder of WCW or nWo. All trademarks belong to their owners.
 
-## Building (Linux and WSL)
+## Building
 
-There are three programs so far:
+These steps take you from an empty folder to the game running in a window. They are for Linux, or for WSL on Windows
+(the Windows Subsystem for Linux, which runs Ubuntu inside Windows), and they were written on Ubuntu 24.04. To build a
+Windows `.exe` instead, see [Building on Windows](#building-on-windows) further down.
 
-- `turnbuckle-dive` loads your ROM, checks that it is the supported one, and prints what it found. When the build
-  includes the game's code (below), it then starts the game in its window, from the boot, as the N64 does. It runs
-  from the game's archive, which it writes from your ROM on the first launch, into the folder it keeps its files in;
-  after that the ROM is no longer needed ([docs/GAME_CODE.md](docs/GAME_CODE.md), "The game's archive"). Without the
-  game's code, it loads all 7657 resources with the game's own loader and prints how many it loaded. `turnbuckle-dive --res 0x3` loads only resource 3 and prints its size and first 16 bytes (the id
-  can also be written in decimal). `turnbuckle-dive --dev-match` plays a CPU-against-CPU match with the game's own code,
-  straight from the boot without the menus, and draws it in the window as the game does. F5 shows the Match Inspector
-  over the picture: a table of the wrestlers and a map of the ring, live ([docs/GAME_CODE.md](docs/GAME_CODE.md), "The
-  developer match").
-  `turnbuckle-dive --extract revenge.o2r` writes the game's archive, the `.o2r` file LibUltraShip runs from, from
-  your ROM, and `--archive revenge.o2r` runs from that archive instead of the ROM
-  ([docs/GAME_CODE.md](docs/GAME_CODE.md), "The game's archive").
-- `hello` opens a LibUltraShip window and draws a test picture made of N64 display-list commands, at the game's
-  480x240 resolution shown at 4:3.
-- `viewer`, the asset viewer, built with the game's code: it draws a wrestler's head, an effect sprite and a 2D
-  picture from your ROM with the game's own display-list functions. [docs/VIEWER.md](docs/VIEWER.md) explains its
-  commands, its check (`viewer --check`), its command listing (`viewer --dump`), the debug menu that F1 shows with
-  LibUltraShip's Gfx Debugger, and how to step through the game's functions.
+### What you need
 
-Get the code together with its LibUltraShip submodule:
+- A terminal on Linux, or the Ubuntu terminal of WSL.
+- An internet connection the first time you build: the build downloads SDL3 and a few small libraries.
+- Your own copy of the game as a `.z64` ROM file. Only one version of the game is supported: its SHA-1 checksum is
+  `e1711a2511394b9357b5f1ac8ca5cc17bd674836`. To see your file's checksum, run `sha1sum yourgame.z64`.
+
+### Step 1: install the tools
 
 ```
+sudo apt update
+sudo apt install git python3 build-essential gdb cmake ninja-build pkg-config libpng-dev libglew-dev libgl-dev \
+    libegl-dev libgles-dev libzip-dev zipcmp zipmerge ziptool nlohmann-json3-dev libtinyxml2-dev libspdlog-dev \
+    libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev \
+    libxkbcommon-dev libwayland-dev libdecor-0-dev libpulse-dev libasound2-dev libudev-dev libdbus-1-dev
+```
+
+This installs git, the C and C++ compiler (GCC), the build tools (CMake and Ninja), the debugger (gdb), and the
+libraries the program uses for its window, graphics, sound and game pads. Python 3 writes part of the game's C during
+the build.
+
+### Step 2: get the code
+
+The port is built from two repositories, side by side in one folder:
+
+- **turnbuckle-dive** (this repository): the port. It brings in [LibUltraShip](https://github.com/Kenix3/libultraship)
+  as a *git submodule*, a repository inside this one, in `lib/libultraship`.
+- **source**: the game's own C code, from the decompilation, on its branch `port-groundwork`. The build compiles the
+  game's C straight from this folder, so this repository keeps no copy of it.
+
+Make a folder for both, go into it, and clone them:
+
+```
+mkdir revenge-port
+cd revenge-port
 git clone --recursive https://github.com/soulsdweeb212/turnbuckle-dive.git
-```
-
-In a clone made without `--recursive`, run `git submodule update --init`.
-
-**The game's code.** The build compiles the game's own C from the decompilation, in place. It needs the
-decompilation's branch `port-groundwork`, the one with the game's PC code, in the folder `source` next to this
-repository's folder (for example `projects/source` and `projects/turnbuckle-dive`). To get it there, run this in the
-folder where you ran the clone above:
-
-```
 git clone --branch port-groundwork https://github.com/soulsdweeb212/wcw-nwo-revenge.git source
 ```
 
-Put your ROM in it as `source/baserom.z64`: the decompilation's own build reads it there, and `turnbuckle-dive` and
-the tests look for it there when they are given no ROM. For a decompilation in another folder, add
-`-DTD_DECOMP_DIR=/path/to/it` to the first `cmake --preset` command. Configure prints whether the build includes the
-game's code; without the decompilation, as on CI, it leaves it out. The game's code needs Python 3, which writes the C
-of the game's variables. With it, a full build also compiles all 1201 game files (the match reaches 857) and links them
-in a test program. That part needs the decompilation's own build run once in `source` (`python3 build.py`, as its
-README says), which extracts the data files the list is made from; without them the build leaves only that part out
-and says why.
-[docs/GAME_CODE.md](docs/GAME_CODE.md) explains how the game's code is compiled, tested and stepped through.
-[docs/CHARACTERS.md](docs/CHARACTERS.md) lists the game's 88 characters by id (`0xBNN`), with their names.
-[docs/PROFILES.md](docs/PROFILES.md) explains the profiles that decide how they fight, and lists all 76.
-[docs/DECISIONS.md](docs/DECISIONS.md) lists the port's design decisions.
+`--recursive` downloads the submodule as well. If you cloned without it, run `git submodule update --init` in the
+`turnbuckle-dive` folder.
 
-Configuring applies the fixes in `cmake/patches/libultraship` to the submodule's files, and `git status` does not list
-them. When a pull moves the submodule to another commit, run `git -C lib/libultraship checkout -- .` before
-`git submodule update --init`, then configure again.
-
-Install the tools and libraries (Ubuntu 24.04):
+The decompilation must be named `source` and sit next to `turnbuckle-dive`, because that is where the build looks for
+it. You now have:
 
 ```
-sudo apt install build-essential gdb cmake ninja-build pkg-config libpng-dev libglew-dev libgl-dev libegl-dev \
-    libgles-dev libzip-dev zipcmp zipmerge ziptool nlohmann-json3-dev libtinyxml2-dev libspdlog-dev libx11-dev libxext-dev \
-    libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev libxkbcommon-dev libwayland-dev \
-    libdecor-0-dev libpulse-dev libasound2-dev libudev-dev libdbus-1-dev
+revenge-port/
+├── source/            the decompilation: the game's C code
+└── turnbuckle-dive/   the port: this repository
 ```
 
-The first configure of each build folder (every preset has its own) downloads SDL3 and the small libraries LibUltraShip
-uses, at pinned versions, so it needs internet access and can take several minutes. Configuring again later works
-offline.
+To keep the decompilation somewhere else, add `-DTD_DECOMP_DIR=/path/to/it` to the `cmake --preset` command in step 4.
 
-From a terminal:
+### Step 3: put your ROM in place
+
+Still in `revenge-port`, copy your ROM into the decompilation's folder under the name `baserom.z64`:
 
 ```
+cp /path/to/yourgame.z64 source/baserom.z64
+```
+
+The program and the tests look for it there. The decompilation's `.gitignore` lists it, so git never adds it to a
+commit.
+
+### Step 4: build
+
+From here on, every command runs in the `turnbuckle-dive` folder:
+
+```
+cd turnbuckle-dive
 cmake --preset debug
 cmake --build --preset debug
-ctest --preset debug
-./build/debug/turnbuckle-dive /path/to/your/rom.z64
-./build/debug/hello
 ```
 
-The presets are `debug`, `relwithdebinfo` and `asan` (AddressSanitizer). The ROM can also be given with the `TD_ROM`
-environment variable. With the game's code, `ctest` also runs `rom_loader`, which loads every resource of your ROM with
-the game's loader and checks them against a known digest, and `viewer_check`, which checks what the asset viewer draws;
-CTest lists them as skipped when it finds no ROM. [docs/TESTING.md](docs/TESTING.md) explains how to test the port at
-this stage: where to run each command, what each test and check does, what the programs should show, and what happens
-inside a program from its start to its end.
+The first command, *configure*, sets up the build folder `build/debug`. On the first run it downloads the libraries,
+then applies the port's fixes to LibUltraShip (the files in `cmake/patches/libultraship`; `git status` does not list
+the files they change). After that it works offline. Among its messages, look for the lines that start with
+`Game code:`. This one means the game's code is part of the build:
 
-`hello --check` draws at twice the window's resolution, reads the picture back and checks it: the markers drawn at its
-corners, a triangle placed only by a force matrix (`gSPForceMatrix`), a sprite built the way the game builds its
-sprites (`gSPModifyVertex`) at a depth between two walls, and eight squares of texels. Four are palette indices (CI4
-and CI8): each of the two textures is drawn once with its palette read as IA16 (grey levels with their own
-transparency, over a red backdrop) and once as RGBA16 (colours), switched the way the game switches the palette type
-(`gDPSetTextureLUT`, and once `gDPSetOtherMode`). The other four are tagged IA4 and IA8 (intensity and alpha), the way
-the game loads its 2D pictures: each is drawn once with palettes on, when the N64 looks its texels up in the palette,
-and once with palettes off. Each shape must fill exactly its box and each square must have the colours its texels and
-palette type give; the triangle, the sprite and the squares rely on fixes 0003, 0004, 0005 and 0006 in
-`cmake/patches/libultraship`. `hello --frames 600` draws 600 frames and prints how long they took. hello writes
-`logs/`, `hello.cfg.json` and `imgui.ini` beside itself, in its build folder, wherever it is started from (fix 0011;
-the `SHIP_HOME` environment variable names another folder). Under WSL it draws with the GPU through
-Direct3D 12 when it can; set `GALLIUM_DRIVER=llvmpipe` to draw on the CPU instead.
+```
+-- Game code: compiled from /home/you/revenge-port/source
+```
 
-**VS Code** (connected to WSL): open the folder and install the suggested C/C++ and CMake Tools extensions. Choose
-"Debug Turnbuckle Dive", "Debug hello window" or "Debug asset viewer" in the Run and Debug view; F5 builds that program
-and starts it under the debugger (the first time, CMake Tools asks for a configure preset: pick Debug). F7 only builds.
-To step through the game's own code, open one of its files with File, Open File, for example the decompilation's
-`src/main/decompressLzss.c` (the game's decompressor), click left of a line number to set a breakpoint, and start "Debug
-Turnbuckle Dive": it stops there with the game's variables in the Variables view. "Debug Turnbuckle Dive: one resource"
-asks for a resource id and loads only that one. "Debug Turnbuckle Dive: dev match" plays the developer match under the
-debugger, and "Debug Turnbuckle Dive: dev boot" boots the game to its menus, so a match chosen there runs under the
-debugger.
+If a line says `Game code: not built (...)` instead, the text in brackets says what is missing. Without the game's
+code, the program can only check your ROM.
 
-**Visual Studio 2022**: install the "Linux and embedded development with C++" workload, run
-`sudo apt install rsync zip` in WSL as well (Visual Studio copies files with them), open the folder, and pick the WSL
-target in the toolbar. Visual Studio uses the same presets and debugs with gdb inside WSL.
+The second command compiles everything and puts the programs in `build/debug`.
+
+### Step 5: play
+
+```
+./build/debug/turnbuckle-dive
+```
+
+On its first start the program finds your ROM in `source/baserom.z64`, checks it, and writes the game's *archive*,
+`revenge.o2r`, into `build/debug`. From then on it starts from the archive and no longer needs the ROM
+([How the port runs the game](docs/game-code/how-the-port-runs-the-game.md), "The game's archive"). It keeps all its
+files in that folder: the archive, its settings, the save file and its logs. A ROM somewhere else can be given as the
+first argument (`./build/debug/turnbuckle-dive /path/to/yourgame.z64`) or with the `TD_ROM` environment variable.
+
+Under WSL, the program draws with your graphics card through Direct3D 12 when WSL can reach it, and prints a line
+that starts `WSL:`. To draw with the processor instead, start it with `GALLIUM_DRIVER=llvmpipe` in front of the command.
+
+Press F1 for the menu bar: the settings, the controls and the developer tools.
+
+### Step 6: run the tests
+
+```
+ctest --preset debug
+```
+
+This runs every test. Tests that need the ROM are listed as skipped when there is none. [docs/TESTING.md](docs/TESTING.md)
+explains what each test checks, what the programs should show, and what happens inside a program from its start to
+its end.
+
+### Build presets
+
+A *preset* is a named set of build settings, kept in `CMakePresets.json`. Each one builds into its own folder,
+`build/<preset>`, so they never get in each other's way. Use the same name in all three commands:
+`cmake --preset NAME`, `cmake --build --preset NAME` and `ctest --preset NAME`.
+
+| Preset | What it builds |
+| :-- | :-- |
+| `debug` | No optimisation and full debug information. Use this one while working on the code. |
+| `relwithdebinfo` | Optimised and still debuggable. The releases are built with it. |
+| `asan` | `debug` with AddressSanitizer and UndefinedBehaviorSanitizer, which report memory errors and undefined behaviour as the program runs. |
+| `order` | `debug` with the byte-order check ([docs/TESTING.md](docs/TESTING.md), "The byte-order check"). |
+| `trace` | `debug` with the game trace ([docs/TESTING.md](docs/TESTING.md), "The game trace"). |
+
+### The programs
+
+The build makes three programs:
+
+| Program | What it does |
+| :-- | :-- |
+| `turnbuckle-dive` | The game. |
+| `hello` | Opens a LibUltraShip window and draws a test picture made of N64 drawing commands, at the game's 480x240 resolution shown at 4:3. `hello --check` checks that picture ([docs/TESTING.md](docs/TESTING.md)); `hello --frames 600` draws 600 frames and prints how long they took. |
+| `viewer` | The asset viewer: draws a wrestler's head, an effect sprite and a 2D picture from your ROM with the game's own drawing code ([docs/VIEWER.md](docs/VIEWER.md)). |
+
+`turnbuckle-dive` also has developer options. These four are the ones to know first:
+
+| Command | What it does |
+| :-- | :-- |
+| `turnbuckle-dive --dev-match` | Plays a CPU-against-CPU match with the game's own code, straight away, without the menus. F5 shows the Match Inspector: a live table of the wrestlers and a map of the ring ([The match](docs/game-code/the-match.md), "The developer match"). |
+| `turnbuckle-dive --extract revenge.o2r` | Writes the game's archive from your ROM, then stops. |
+| `turnbuckle-dive --archive revenge.o2r` | Starts from that archive instead of the ROM. It works with every other option. |
+| `turnbuckle-dive --res 0x3` | Loads only resource 3 (the id can also be written in decimal) and prints its size and first 16 bytes. |
+
+### Debugging in an editor
+
+**VS Code** (connected to WSL):
+
+1. Open the `turnbuckle-dive` folder, and install the C/C++ and CMake Tools extensions it suggests.
+2. In the Run and Debug view, pick an entry from the list below and press F5. VS Code builds that program and starts it
+   under the debugger. The first time, CMake Tools asks for a configure preset: pick Debug. F7 only builds.
+
+| Entry | What it starts |
+| :-- | :-- |
+| Debug Turnbuckle Dive | The game, as a player starts it. |
+| Debug Turnbuckle Dive: one resource | Asks for a resource id and loads only that resource. |
+| Debug Turnbuckle Dive: dev match | The developer match. |
+| Debug Turnbuckle Dive: dev match, choose the wrestlers | The developer match, after asking for the wrestlers, whose moves each one uses, and who plays the first one. |
+| Debug Turnbuckle Dive: dev boot | The game from its start up to its menus, so that a match chosen there runs under the debugger. |
+| Debug Turnbuckle Dive: dev match (asan preset) | The developer match, built with the `asan` preset. |
+| Debug hello window | `hello`. |
+| Debug asset viewer | `viewer`. |
+
+To stop inside the game's own code, open one of its files with File, Open File (for example
+`source/src/main/decompressLzss.c`, the game's decompressor), click left of a line number to set a breakpoint, and
+start "Debug Turnbuckle Dive: one resource" with the id `0x3`, a packed resource, so the loader unpacks it. It stops
+there, with the game's variables in the Variables view. "Debug Turnbuckle Dive" itself starts from the archive, which
+holds every resource already unpacked, so it never reaches the decompressor.
+
+**Visual Studio 2022**: install the "Linux and embedded development with C++" workload, and in WSL run
+`sudo apt install rsync zip` as well (Visual Studio copies files with them). Open the `turnbuckle-dive` folder and
+pick the WSL target in the toolbar. Visual Studio uses the same presets, and debugs with gdb inside WSL.
+
+### Getting the latest code
+
+To update later, run these in the `turnbuckle-dive` folder:
+
+```
+git -C lib/libultraship checkout -- .
+git pull
+git submodule update --init
+git -C ../source pull
+cmake --preset debug
+cmake --build --preset debug
+```
+
+The first line takes the port's fixes back out of LibUltraShip, so that git can move the submodule to the version the
+new code expects. The `cmake --preset` line applies them again.
+
+### More documentation
+
+| Page | What it explains |
+| :-- | :-- |
+| [docs/GAME_CODE.md](docs/GAME_CODE.md) | Start here: how the port runs the game's own code, with a page for each part (drawing, the boot and menus, sound, controllers, the match, the F1 windows, testing). |
+| [docs/TESTING.md](docs/TESTING.md) | Each test and check, and what happens inside a program from its start to its end. |
+| [docs/CHARACTERS.md](docs/CHARACTERS.md) | The game's 88 characters by id (`0xBNN`), with their names. |
+| [docs/PROFILES.md](docs/PROFILES.md) | The profiles that decide how the characters fight, all 76 of them. |
+| [docs/VIEWER.md](docs/VIEWER.md) | The asset viewer. |
+| [docs/CI.md](docs/CI.md) | The automatic builds on GitHub, and the releases. |
+
+### Building on Windows
+
+The game's C is written in GNU C, which Visual Studio's own compiler (cl) cannot compile. So on Windows it is built
+with clang-cl, the Clang compiler that Visual Studio can install. This is how the releases build the Windows `.exe`.
+
+1. Install Visual Studio 2022 with the "Desktop development with C++" workload, and in that workload tick the
+   "C++ Clang Compiler for Windows" component. Install Git for Windows and Python 3 too.
+2. Open the "x64 Native Tools Command Prompt for VS 2022" (Start menu, Visual Studio 2022 folder). It sets up the
+   64-bit compilers; the "Developer PowerShell" does not.
+3. Clone both repositories on the Windows side, as in step 2 above (a copy inside WSL cannot be built from Windows),
+   and put your ROM in as `source\baserom.z64`.
+4. In the `turnbuckle-dive` folder, build and test:
+
+```
+cmake --preset windows-clang-relwithdebinfo
+cmake --build --preset windows-clang-relwithdebinfo
+ctest --preset windows-clang-relwithdebinfo
+build\windows-clang-relwithdebinfo\turnbuckle-dive.exe
+```
+
+The first configure downloads vcpkg into `build\_vcpkg` and builds the libraries with it. The presets
+`windows-debug` and `windows-relwithdebinfo` use Visual Studio's own compiler, which cannot compile the game's C, so
+they build the program without the game. [docs/CI.md](docs/CI.md) explains how each build works.
 
 ## Continuous integration
 

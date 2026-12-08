@@ -1,7 +1,7 @@
-// The developer match's window (docs/GAME_CODE.md, "The developer match"): the game's own picture, drawn by Fast3D
-// from the display lists the game builds, and over it the Match Inspector, which shows the match as data: a table of
-// the four wrestlers (state, animation, position, health, spirit, who holds whom) and a map of the ring from above,
-// live, 30 frames a second. It can pause the match, run it one frame at a time and slow it down.
+// The developer match's window (docs/game-code/the-match.md, "The developer match"): the game's own picture, drawn by
+// Fast3D from the display lists the game builds, and over it the Match Inspector, which shows the match as data: a
+// table of the four wrestlers (state, animation, position, health, spirit, who holds whom) and a map of the ring from
+// above, live, 30 frames a second. It can pause the match, run it one frame at a time and slow it down.
 //
 // How it runs: the developer match calls dev_inspector_frame after each frame the game hands over (port_present), on
 // the game's own thread, while the game waits. It draws one window frame from the frame's display list, or several in

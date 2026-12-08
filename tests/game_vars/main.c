@@ -1,5 +1,5 @@
 /* game_vars_check: links every game file of the developer program with the game's variables, and checks that the
- * variables start as the N64 starts them (docs/GAME_CODE.md, "The game's variables").
+ * variables start as the N64 starts them (docs/game-code/how-the-port-runs-the-game.md, "The game's variables").
  *
  * 1. The link itself: this program is linked from every file of td_game_all, the variables (td_game_vars) and the SDK
  *    stand-ins (td_game_sdk), so it only builds when no game file uses a name that the port lacks.

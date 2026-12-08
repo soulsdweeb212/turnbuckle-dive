@@ -1,7 +1,7 @@
 /* The game's archive: an .o2r file (a zip archive, the kind LibUltraShip reads) that the port writes once from the
  * user's ROM, so that the port can then run without the ROM. C and C++.
  *
- * What it holds (docs/GAME_CODE.md, "The game's archive", says why):
+ * What it holds (docs/game-code/how-the-port-runs-the-game.md, "The game's archive", says why):
  * - TD_ARCHIVE_RES_FILE: each resource whose bytes differ from every earlier one's, as the game's loader has it once
  *   unpacked (the game's LZSS, decompressLzss), in the N64's byte order. 6068 of the 7657 resources; the other 1589 are
  *   stored in the ROM twice and use the file of the first copy.

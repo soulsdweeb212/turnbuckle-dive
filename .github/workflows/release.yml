@@ -3,8 +3,8 @@
 # make one, and why no game data is in it. "Run workflow" on the Actions tab builds the files without publishing them.
 #
 # The game's code comes from the decompilation's port-groundwork branch, cloned beside this repository as CMake expects
-# (docs/GAME_CODE.md). No ROM is used: the list of game files comes from the decompilation's port/game_files.txt, and
-# the program writes the game's archive from the player's own ROM on its first launch.
+# (docs/game-code/how-the-port-runs-the-game.md). No ROM is used: the list of game files comes from the decompilation's
+# port/game_files.txt, and the program writes the game's archive from the player's own ROM on its first launch.
 
 name: Release
 

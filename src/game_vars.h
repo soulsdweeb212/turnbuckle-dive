@@ -1,6 +1,6 @@
-/* The game's variables on PC (docs/GAME_CODE.md, "The game's variables"): the tables that tools/game_vars.py writes
- * into the build folder (game_vars.c, from the decompilation's port/game_vars.tsv), and src/game_vars.c, which fills
- * the variables from the user's ROM with them. C only. */
+/* The game's variables on PC (docs/game-code/how-the-port-runs-the-game.md, "The game's variables"): the tables that
+ * tools/game_vars.py writes into the build folder (game_vars.c, from the decompilation's port/game_vars.tsv), and
+ * src/game_vars.c, which fills the variables from the user's ROM with them. C only. */
 #ifndef TD_GAME_VARS_H
 #define TD_GAME_VARS_H
 

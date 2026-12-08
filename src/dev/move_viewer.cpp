@@ -21,10 +21,10 @@
 // framebuffer of the viewer's own, which the window shows as an image. The game's own picture is drawn first, as
 // always.
 //
-// What it lists: a wrestler's move table has 279 entries (docs/GAME_CODE.md, "Where the moves are"). kEntries below
-// says what each entry is, from the game code that starts it; kComboEntries and kNoGrappleEntries say where two kinds
-// of wrestler differ. Unless "All moves" is on, the list shows only the grapples, strikes, turnbuckle moves and dives
-// the profile has: entries its move table fills.
+// What it lists: a wrestler's move table has 279 entries (docs/game-code/moves-and-characters.md, "Where the moves
+// are"). kEntries below says what each entry is, from the game code that starts it; kComboEntries and kNoGrappleEntries
+// say where two kinds of wrestler differ. Unless "All moves" is on, the list shows only the grapples, strikes,
+// turnbuckle moves and dives the profile has: entries its move table fills.
 //
 // Names: the game has no names for its moves, but each has a number of its own, its move id (the entry's nameId), the
 // same in every profile that has the move. A name and notes the user gives a move are kept by that number in
@@ -78,7 +78,8 @@ bool Paired(int entry, Kind kind) {
 }
 
 // Where the game puts the receiver, from the doer's root, in the doer's terms: by move id (or entry) and step. The table
-// is made by tools/move_places.py from matches (docs/GAME_CODE.md, "The Move Viewer"), sorted by key and step.
+// is made by tools/move_places.py from matches (docs/game-code/moves-and-characters.md, "The Move Viewer"), sorted by
+// key and step.
 struct MovePlace {
     uint16_t key;
     uint8_t step;

@@ -1,9 +1,10 @@
-// The game pads on the N64's four controller ports, as the other LibUltraShip ports give them (docs/GAME_CODE.md,
-// "Playing the match"). LibUltraShip shows every game pad to controller 1 and hides it from controllers 2 to 4, which
-// suits a game for one player; Revenge takes four. So each pad gets a port of its own, in the order the pads were
-// plugged in: the first pad controller 1 (with the keyboard), the second controller 2, and so on. A pad keeps its port
-// while it stays plugged in, and one plugged in later takes the lowest free port. A fifth pad stays on controller 1, as
-// LibUltraShip has it. The player can still change which pads a port reads in F1, Settings, Input Editor. C++ only.
+// The game pads on the N64's four controller ports, as the other LibUltraShip ports give them
+// (docs/game-code/controllers.md, "Playing the match"). LibUltraShip shows every game pad to controller 1 and hides it
+// from controllers 2 to 4, which suits a game for one player; Revenge takes four. So each pad gets a port of its own,
+// in the order the pads were plugged in: the first pad controller 1 (with the keyboard), the second controller 2, and
+// so on. A pad keeps its port while it stays plugged in, and one plugged in later takes the lowest free port. A fifth
+// pad stays on controller 1, as LibUltraShip has it. The player can still change which pads a port reads in F1,
+// Settings, Input Editor. C++ only.
 #ifndef TD_PAD_PORTS_H
 #define TD_PAD_PORTS_H
 

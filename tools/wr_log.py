@@ -1,5 +1,5 @@
-"""Reads the wrestler logs that turnbuckle-dive --dev-match --wr-log FILE writes (docs/GAME_CODE.md, "The developer
-match"): one snapshot of the four wrestler records at every frame of a match.
+"""Reads the wrestler logs that turnbuckle-dive --dev-match --wr-log FILE writes (docs/game-code/the-match.md, "The
+developer match"): one snapshot of the four wrestler records at every frame of a match.
 
     python3 tools/wr_log.py show FILE [--every N]   prints each wrestler's state, health and position every N frames
                                                     (default 300)
@@ -7,7 +7,8 @@ match"): one snapshot of the four wrestler records at every frame of a match.
                                                     first frame, wrestler and field where they differ and exits with 1;
                                                     exits with 77 when a log is missing (its run was skipped). --from N
                                                     starts at the Nth entry (0 is the first): a second match's first
-                                                    entry holds the joints the last match left (docs/GAME_CODE.md)
+                                                    entry holds the joints the last match left
+                                                    (docs/game-code/the-match.md)
 
 The format, in the PC's byte order (src/dev/dev_match.c writes it): "TDWRLOG1"; u32 record size, u32 number of
 records, u32 number of fields; for each field u16 name length, the name, u32 offset, u32 size; then for every frame

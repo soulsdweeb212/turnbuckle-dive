@@ -1,6 +1,6 @@
-// What each entry of a profile's move table is (docs/GAME_CODE.md, "Where the moves are"): its kind of move and what
-// it is, from the game code that starts it. The Move Viewer lists the entries with it and the Profile Move Editor names
-// them. C++ only.
+// What each entry of a profile's move table is (docs/game-code/moves-and-characters.md, "Where the moves are"): its
+// kind of move and what it is, from the game code that starts it. The Move Viewer lists the entries with it and the
+// Profile Move Editor names them. C++ only.
 #ifndef TD_MOVE_ENTRIES_H
 #define TD_MOVE_ENTRIES_H
 

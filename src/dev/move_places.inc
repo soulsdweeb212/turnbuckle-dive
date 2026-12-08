@@ -1,6 +1,6 @@
 // Made by tools/move_places.py from 414 matches (12663 steps of paired moves): where the game puts the second
-// wrestler of a paired move, from the first one's root, in the first one's terms (docs/GAME_CODE.md, "The
-// Move Viewer"). Do not change it by hand: run the tool again.
+// wrestler of a paired move, from the first one's root, in the first one's terms
+// (docs/game-code/moves-and-characters.md, "The Move Viewer"). Do not change it by hand: run the tool again.
 //   { move id or entry, step, ahead, aside, the second one's facing less the first one's (0x1000 a full turn),
 //     how much higher the second one stands }, // the steps measured, or the moves
 

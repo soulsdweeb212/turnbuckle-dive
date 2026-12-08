@@ -75,8 +75,8 @@ typedef struct {
  * may be NULL). dev_match_run checks them too, but the program asks first, before the window opens. */
 int dev_match_check_ids(const Rom *rom, const DevMatchOptions *options);
 
-/* Runs one CPU-vs-CPU match on the checked ROM and checks the G6 gate (docs/GAME_CODE.md, "The developer match"):
- * 0 when the match ended in phase 4 and every check passed, 1 when one failed (it says which). */
+/* Runs one CPU-vs-CPU match on the checked ROM and checks the G6 gate (docs/game-code/the-match.md, "The developer
+ * match"): 0 when the match ended in phase 4 and every check passed, 1 when one failed (it says which). */
 int dev_match_run(const Rom *rom, const DevMatchOptions *options);
 
 /* Tells the watchdog the program is alive while on_frame keeps the game waiting. */

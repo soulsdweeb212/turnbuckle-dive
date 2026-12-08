@@ -1,6 +1,6 @@
-/* The meeting point of the port and the game's C (the files compiled from the decompilation, see docs/GAME_CODE.md):
- * the game functions the port calls, the functions the port provides to the game, and the port's stand-ins for game
- * parts that are not compiled yet.
+/* The meeting point of the port and the game's C (the files compiled from the decompilation, see
+ * docs/game-code/how-the-port-runs-the-game.md): the game functions the port calls, the functions the port provides to
+ * the game, and the port's stand-ins for game parts that are not compiled yet.
  *
  * The decompilation's include/port.h declares the same functions for the game's side. Port code includes this file
  * instead, because port.h needs the game's own headers. src/game_check.c includes both, so a build with game code

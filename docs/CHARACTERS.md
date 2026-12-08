@@ -22,13 +22,13 @@ face, costumes, colours) by its id, and its profile, moves and animations as thr
   0 keeps its own. It keeps its own look, name and sounds: `--wrestlers 0x905,0x20A --moves-from 0x001,0` is the truck
   driver with Sting's moves.
 - In VS Code, Run and Debug: "Debug Turnbuckle Dive: dev match, choose the wrestlers" asks for both
-  ([GAME_CODE.md](GAME_CODE.md), "Debugging the match").
+  ([Testing and debugging](game-code/testing-and-debugging.md), "Debugging the match").
 
 A manager or valet plays as one, not as a wrestler: its profile marks it as a ringside companion, so it starts on the
 floor, cannot grapple or block, and the computer takes it back out of the ring; its move table has no grapple moves.
 Some also take double damage. To wrestle with one, give it a wrestler's moves with `--moves-from`, or in the game put it
-on a select page with the port's Extra Characters, which gives it a wrestler's moves ([GAME_CODE.md](GAME_CODE.md),
-"Extra Characters").
+on a select page with the port's Extra Characters, which gives it a wrestler's moves ([Moves and
+characters](game-code/moves-and-characters.md), "Extra Characters").
 
 A character with no name is in none of the game's name tables, so the menus never offer it; the port's Extra
 Characters can put it on a select page with a name of your choosing. Group is the select-screen
@@ -70,7 +70,7 @@ WCW 4 wrestlers they hold Benoit (WCW 1), Disco Inferno (WCW 2), La Parka (WCW 3
 managers' and valets' tables carry the Cruiserweight 2 logo (`0x0C4`). In the port, F1, Enhancements, Championship,
 "Cruiserweight: all groups" makes the Cruiserweight championship show the 9 pages instead, so a wrestler of any group
 can enter it; its contenders are still drawn from its 14 cruiserweights (and, with Championship's "Extended pool",
-the EWF and DAW wrestlers; `docs/GAME_CODE.md`).
+the EWF and DAW wrestlers; `docs/game-code/f1-menu-and-windows.md`, "Championship settings").
 
 A page shows nine wrestlers at most. nWo Red, EWF and DAW have room (5, 6 and 6) and no wrestler to unlock, so the
 port's Extra Characters (F1, Enhancements) can add up to 4, 3 and 3 characters under their lists, from those the game
@@ -129,8 +129,8 @@ Characters share lists. The characters the original game never puts in a match w
 manager `0x801`, both Eric Bischoff, share one list. Of the 137 face pictures the heads use, only two belong to no
 character the game puts in a match: `0x20A`'s and the truck driver's (`0x905`, `0x906`).
 
-Extra Characters' **Head Model** ([GAME_CODE.md](GAME_CODE.md), "Extra Characters") gives a character in a place the
-heads of another.
+Extra Characters' **Head Model** ([Moves and characters](game-code/moves-and-characters.md), "Extra Characters") gives a
+character in a place the heads of another.
 
 ## The list
 

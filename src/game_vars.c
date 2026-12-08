@@ -1,4 +1,5 @@
-/* Fills the game's variables from the user's ROM (src/game_vars.h; docs/GAME_CODE.md, "The game's variables"). */
+/* Fills the game's variables from the user's ROM (src/game_vars.h; docs/game-code/how-the-port-runs-the-game.md, "The
+ * game's variables"). */
 #include <stdlib.h>
 #include <string.h>
 

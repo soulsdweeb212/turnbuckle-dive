@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Compares the port's sound with the original game's (docs/GAME_CODE.md, "Comparing the sound with the original").
+"""Compares the port's sound with the original game's (docs/game-code/sound.md, "Comparing the sound with the
+original").
 
 The recording DIR is made in Project64 by the comparison script (td_sound.js): calls.txt and audio.raw. The port's
 --sound-replay DIR then adds port_calls.txt and port_audio.raw. This prints:

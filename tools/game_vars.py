@@ -1,5 +1,6 @@
 """Writes the C file that defines the game's variables for the PC, from the decompilation's port/game_vars.tsv
-(docs/GAME_CODE.md, "The game's variables"). CMake runs it when it configures; it needs only Python 3.
+(docs/game-code/how-the-port-runs-the-game.md, "The game's variables"). CMake runs it when it configures; it needs only
+Python 3.
 
     python3 tools/game_vars.py MAP OUT.c LINK.txt FUNCTIONS.c
 
@@ -63,8 +64,8 @@ GUARD_BEFORE = {"D_800F9D10": 0x3B8}
 def ref(name: str) -> str:
     """How the tables of game_vars.c name a variable: one with a guard by its place in the guard's block, so that
     game_vars.c never declares it. Its debug information then gives it only the type the game's files declare
-    (Wrestler for the wrestlers), which gdb shows (docs/GAME_CODE.md, "Debugging the match"); declared here as bytes as
-    well, it was a matter of chance which of the two gdb took."""
+    (Wrestler for the wrestlers), which gdb shows (docs/game-code/testing-and-debugging.md, "Debugging the match");
+    declared here as bytes as well, it was a matter of chance which of the two gdb took."""
     if name in GUARD_BEFORE:
         return f"(td_guard_{name} + {GUARD_BEFORE[name]:#x})"
     return name
@@ -118,7 +119,7 @@ def main() -> int:
         rows.append((f[0], int(f[1], 16), f[2], f[3], f[4], f[5]))
 
     c = ["/* Written by turnbuckle-dive's tools/game_vars.py from the decompilation's port/game_vars.tsv; do not edit.",
-         " * docs/GAME_CODE.md, \"The game's variables\", explains it. */",
+         " * docs/game-code/how-the-port-runs-the-game.md, \"The game's variables\", explains it. */",
          "#include <stdint.h>",
          "",
          '#include "game_vars.h"',

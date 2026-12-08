@@ -20,7 +20,8 @@ option(TD_BUILD_HELLO
     "Build the programs that open a LibUltraShip window: hello and, with game code, the viewer (needs lib/libultraship)"
     ON)
 # The game's own C comes from the decompilation and is compiled in place from its folder; this repository keeps no copy
-# of it (docs/GAME_CODE.md). By default the decompilation is the folder "source" next to this repository's folder.
+# of it (docs/game-code/how-the-port-runs-the-game.md). By default the decompilation is the folder "source" next to this
+# repository's folder.
 set(TD_DECOMP_DIR "${PROJECT_SOURCE_DIR}/../source" CACHE PATH
     "Folder of the WCW/nWo Revenge decompilation, whose game C is compiled in place")
 
@@ -139,12 +140,12 @@ function(td_game_code target)
     if(TD_SANITIZE)
         # The game reaches many variables through a label and an offset past it (a joint array that starts at a
         # one-float label, a record's field label plus a stride), and on PC those labels sit at their N64 offsets
-        # inside one block per N64 section (docs/GAME_CODE.md, "The game's variables"), so the bytes are there.
-        # UndefinedBehaviorSanitizer's object-size check knows only the label's declared type and would stop each such
-        # read. Its array-bounds check is left out for the same kind of reason: the N64 code reads one past a row into
-        # the next row (func_8000C1B8's s4[v][2] of an s16[2] row) and takes &D_800F9D10[-1] for "no wrestler" (id -1),
-        # where the bytes are there or are never read. AddressSanitizer still stops a read or write past the end of a
-        # block or of a variable stored apart, which is what would go wrong if they were not.
+        # inside one block per N64 section (docs/game-code/how-the-port-runs-the-game.md, "The game's variables"), so
+        # the bytes are there. UndefinedBehaviorSanitizer's object-size check knows only the label's declared type and
+        # would stop each such read. Its array-bounds check is left out for the same kind of reason: the N64 code reads
+        # one past a row into the next row (func_8000C1B8's s4[v][2] of an s16[2] row) and takes &D_800F9D10[-1] for "no
+        # wrestler" (id -1), where the bytes are there or are never read. AddressSanitizer still stops a read or write
+        # past the end of a block or of a variable stored apart, which is what would go wrong if they were not.
         target_compile_options(${target} PRIVATE -fno-sanitize=object-size,bounds)
     endif()
     if(TD_ORDER_CHECK)
@@ -190,7 +191,8 @@ elseif(NOT EXISTS ${TD_DECOMP}/include/port.h)
     message(STATUS "Game code: not built (${TD_DECOMP} has no include/port.h, the start of the game's PC code: "
                    "check out the decompilation's port-groundwork branch)")
 elseif(NOT EXISTS ${TD_DECOMP}/port/game_vars.tsv)
-    # port/game_vars.tsv says where each game variable goes on PC (docs/GAME_CODE.md, "The game's variables").
+    # port/game_vars.tsv says where each game variable goes on PC (docs/game-code/how-the-port-runs-the-game.md, "The
+    # game's variables").
     message(STATUS "Game code: not built (${TD_DECOMP} has no port/game_vars.tsv, the map of the game's variables: "
                    "update the decompilation's port-groundwork branch)")
 elseif(NOT Python3_FOUND)
@@ -252,11 +254,11 @@ set_source_files_properties(src/slots.c PROPERTIES COMPILE_OPTIONS "$<$<C_COMPIL
 target_compile_definitions(td_core PRIVATE TD_DECOMP_ROM="${TD_DECOMP}/baserom.z64")
 
 if(TD_GAME_CODE)
-    # The game's variables (docs/GAME_CODE.md, "The game's variables"). tools/game_vars.py turns the decompilation's map
-    # of them, port/game_vars.tsv, into C in the build folder: game_vars.c defines every variable the game files use,
-    # game_vars_link.txt holds the linker options that give some functions their old names as well, and
-    # game_functions.c lists the functions that the game's address tables hold (td_game_functions, below). CMake runs it
-    # now, while it configures, and again whenever the map or the tool changes. td_game_vars: that C and
+    # The game's variables (docs/game-code/how-the-port-runs-the-game.md, "The game's variables"). tools/game_vars.py
+    # turns the decompilation's map of them, port/game_vars.tsv, into C in the build folder: game_vars.c defines every
+    # variable the game files use, game_vars_link.txt holds the linker options that give some functions their old names
+    # as well, and game_functions.c lists the functions that the game's address tables hold (td_game_functions, below).
+    # CMake runs it now, while it configures, and again whenever the map or the tool changes. td_game_vars: that C and
     # src/game_vars.c, which fills the variables from the ROM.
     set(TD_VARS_C ${CMAKE_BINARY_DIR}/game_vars.c)
     set(TD_VARS_LINK ${CMAKE_BINARY_DIR}/game_vars_link.txt)
@@ -282,11 +284,12 @@ if(TD_GAME_CODE)
     target_link_libraries(td_game_vars PUBLIC td_core)
     td_strict(td_game_vars)
 
-    # The game files this build uses so far, compiled in place from the decompilation (docs/GAME_CODE.md says what each
-    # one does): the game's ROM loader, then the functions that turn a model, an effect sprite or a picture into display
-    # lists, which the viewer draws, and the game's two heap functions. INTERFACE: whatever links td_game also links
-    # td_game_vars and td_core, which have the variables and the port functions these files use, but the game files
-    # themselves do not see our headers: port.h declares those functions for them.
+    # The game files this build uses so far, compiled in place from the decompilation
+    # (docs/game-code/how-the-port-runs-the-game.md says what each one does): the game's ROM loader, then the functions
+    # that turn a model, an effect sprite or a picture into display lists, which the viewer draws, and the game's two
+    # heap functions. INTERFACE: whatever links td_game also links td_game_vars and td_core, which have the variables
+    # and the port functions these files use, but the game files themselves do not see our headers: port.h declares
+    # those functions for them.
     add_library(td_game STATIC
         ${TD_DECOMP}/src/main/initializeAssetSizeTable.c
         ${TD_DECOMP}/src/main/lookupResourceDescriptor.c
@@ -336,7 +339,7 @@ if(TD_GAME_CODE)
     # otherwise, since a build without the ROM would then compile another set. The tool also writes the paths of every
     # file it read; CMake configures again when one of those changes, so the list follows the decompilation. A game
     # file that stops compiling on the PC stops a full build. With neither list, configure says why and leaves
-    # td_game_all out (docs/GAME_CODE.md).
+    # td_game_all out (docs/game-code/how-the-port-runs-the-game.md).
     set(TD_GAME_FILES ${TD_DECOMP}/port/game_files.txt)
     set(TD_MATCH_LIST ${CMAKE_BINARY_DIR}/game_match_files.txt)
     set(TD_MATCH_DEPENDS ${CMAKE_BINARY_DIR}/game_match_depends.txt)
@@ -393,11 +396,13 @@ if(TD_GAME_CODE)
                            "has not extracted the ROM's data, which tools/port_filelist.py needs)")
         elseif(td_match_files)
             message(WARNING "Game code: tools/port_filelist.py could not list the files, so this build compiles "
-                            "port/game_files.txt, which it could not check (docs/GAME_CODE.md says what to do):\n"
+                            "port/game_files.txt, which it could not check "
+                            "(docs/game-code/how-the-port-runs-the-game.md says what to do):\n"
                             "${td_match_error}")
         else()
             message(WARNING "Game code: td_game_all not built: the decompilation has no port/game_files.txt, and "
-                            "tools/port_filelist.py could not list the files (docs/GAME_CODE.md says what to do):\n"
+                            "tools/port_filelist.py could not list the files "
+                            "(docs/game-code/how-the-port-runs-the-game.md says what to do):\n"
                             "${td_match_error}")
         endif()
     endif()
@@ -553,7 +558,7 @@ if(BUILD_TESTING)
             # The developer match (src/dev/dev_match.c) checks the G6 gate itself and exits with 1 when a check fails:
             # the match ends in phase 4 and never past it, within 20000 frames, its first loads are resources 0x126 to
             # 0x12A, no frame takes 3 seconds, and the heap does not grow after the match's first minute (a leak;
-            # docs/GAME_CODE.md, "The developer match"). It runs twice and writes the wrestler log both times;
+            # docs/game-code/the-match.md, "The developer match"). It runs twice and writes the wrestler log both times;
             # dev_match_repeatable then compares the two logs with tools/wr_log.py, frame by frame, and
             # dev_match_detects_change compares the first with a run whose random seed starts elsewhere, which must
             # differ (it shows that the comparison sees a different match). Without a ROM all four are skipped (77).
@@ -574,18 +579,18 @@ if(BUILD_TESTING)
                 SKIP_RETURN_CODE 77 FIXTURES_REQUIRED dev_match_logs)
             set_tests_properties(dev_match_detects_change PROPERTIES PASS_REGULAR_EXPRESSION "differs")
 
-            # G9 (docs/GAME_CODE.md, "The developer boot"): the game from its boot loop to the main menu, with Start
-            # pressed by a pad script, and no frame drawn (the menus build their display lists all the same).
+            # G9 (docs/game-code/boot-and-menus.md, "The developer boot"): the game from its boot loop to the main menu,
+            # with Start pressed by a pad script, and no frame drawn (the menus build their display lists all the same).
             add_test(NAME dev_boot_menu
                 COMMAND turnbuckle-dive --dev-boot 1100 --headless --pad-script
                         ${PROJECT_SOURCE_DIR}/tests/pads/boot_menu.txt)
             set_tests_properties(dev_boot_menu PROPERTIES SKIP_RETURN_CODE 77
                                  PASS_REGULAR_EXPRESSION "dev-boot: passed after 1100 frames")
 
-            # G8 (docs/GAME_CODE.md, "Playing the match"): Sting played on controller 1 by the pad bot, every pad read
-            # recorded, then replayed into a second run whose wrestler log must equal the first's; two matches in a
-            # row, the second as the first (but for the joints its first entry holds, which the last match left);
-            # the pause menu's restart, by a pad script; and a match without a time limit that ends in a pinfall.
+            # G8 (docs/game-code/controllers.md, "Playing the match"): Sting played on controller 1 by the pad bot,
+            # every pad read recorded, then replayed into a second run whose wrestler log must equal the first's; two
+            # matches in a row, the second as the first (but for the joints its first entry holds, which the last match
+            # left); the pause menu's restart, by a pad script; and a match without a time limit that ends in a pinfall.
             set(td_pads ${CMAKE_BINARY_DIR}/dev_match_bot.pads)
             add_test(NAME dev_match_pads_record
                 COMMAND turnbuckle-dive --dev-match --headless --players 1 --pad-bot 7 --record-pads ${td_pads}
@@ -662,10 +667,11 @@ if(BUILD_TESTING)
                     PASS_REGULAR_EXPRESSION "buildPlayerBodyParts: first ran at frame 0, last at frame 1545")
             endif()
 
-            # The debug kit, checked without a person (docs/GAME_CODE.md, "Debugging the match"). With gdb and a Debug
-            # build: gdb_knows_game_macros prints WR_FLAG_LEGAL, which needs the game's macros in the debug information
-            # (-g3, td_game_code); gdb_prints_wrestlers loads tools/gdb/wrestler.py and prints a wrestler record as one
-            # line, and a state by its name from the enum TdWrState. Both read the program file; neither runs it.
+            # The debug kit, checked without a person (docs/game-code/testing-and-debugging.md, "Debugging the match").
+            # With gdb and a Debug build: gdb_knows_game_macros prints WR_FLAG_LEGAL, which needs the game's macros in
+            # the debug information (-g3, td_game_code); gdb_prints_wrestlers loads tools/gdb/wrestler.py and prints a
+            # wrestler record as one line, and a state by its name from the enum TdWrState. Both read the program file;
+            # neither runs it.
             find_program(TD_GDB gdb)
             if(TD_GDB AND CMAKE_BUILD_TYPE STREQUAL "Debug")
                 add_test(NAME gdb_knows_game_macros

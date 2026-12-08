@@ -5,7 +5,8 @@ line per resource, which the test reads through the environment variable TD_MANI
 
 It is a second, separate reader of the same data, written in Python from the format: the game's resource table, and
 the compression that the game's decompressLzss unpacks. When its digest and the test's agree, the game's loader,
-compiled for the PC, reads every resource exactly as this script does. docs/GAME_CODE.md says when to run it.
+compiled for the PC, reads every resource exactly as this script does. docs/game-code/testing-and-debugging.md says when
+to run it.
 
 Usage, from the repository folder:
     python3 tools/res_digest.py ROM [--manifest FILE]

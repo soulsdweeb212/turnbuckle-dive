@@ -17,10 +17,10 @@
  * - --flip ID changes one byte of resource ID after it is loaded, so the digest must not match and the test must fail
  *   with "FAIL: the digest". The rom_loader_detects_change test runs it this way.
  * - When the digest does not match and the environment variable TD_MANIFEST names a manifest, the test also prints the
- *   first resources that differ from it. tools/res_digest.py writes such a manifest from the ROM (docs/GAME_CODE.md
- *   says how): a text file with one line per resource, its id, ROM start and ROM end, 1 if it is compressed else 0,
- *   its size, and the SHA-1 of its bytes, with the id, the addresses and the size in hex. It lists hashes of game
- *   data, so it is never committed.
+ *   first resources that differ from it. tools/res_digest.py writes such a manifest from the ROM
+ * (docs/game-code/testing-and-debugging.md says how): a text file with one line per resource, its id, ROM start and ROM
+ * end, 1 if it is compressed else 0, its size, and the SHA-1 of its bytes, with the id, the addresses and the size in
+ * hex. It lists hashes of game data, so it is never committed.
  * Exit code: 0 passed, 1 failed, 2 wrong arguments, 77 skipped (no ROM). */
 #include <stdio.h>
 #include <stdlib.h>

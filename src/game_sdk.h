@@ -42,8 +42,8 @@ void game_sdk_set_rumble_paks(unsigned paks);
 void game_sdk_set_rumble(void (*rumble)(int channel, int on));
 
 /* How many random numbers (guRandom) each frame hand-off and each wait for the retrace draws, in place of the N64's
- * idle thread: 1 by default, 0 to compare with the original game run without its idle thread's calls (docs/GAME_CODE.md,
- * "Comparing with the original game"). */
+ * idle thread: 1 by default, 0 to compare with the original game run without its idle thread's calls
+ * (docs/game-code/testing-and-debugging.md, "Comparing with the original game"). */
 void game_sdk_set_idle_randoms(int count);
 
 /* How many matches a championship run has, 1 to 9 (other values are clamped); 9, the original game's, by default. The

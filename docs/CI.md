@@ -86,7 +86,7 @@ The steps below have the same names as on GitHub.
 3. *Configure (preset "debug")*: `cmake --preset debug`. This downloads SDL3, ImGui and LibUltraShip's small libraries,
    and applies the fixes in `cmake/patches/libultraship` to LibUltraShip. CI has no copy of the decompilation, so
    configure prints `Game code: not built (...)` and the build leaves the game's code out
-   ([GAME_CODE.md](GAME_CODE.md)); `turnbuckle-dive` then only checks the ROM.
+   ([How the port runs the game](game-code/how-the-port-runs-the-game.md)); `turnbuckle-dive` then only checks the ROM.
 4. *Build*: `cmake --build --preset debug`.
 5. *Run the tests*: `ctest --preset debug`. The tests are `sha1` (known SHA-1 answers), the handle table's `slots`,
    `slots_never_issued`, `slots_out_of_range` and `slots_full` ([TESTING.md](TESTING.md)), `pad_ports`, `screen_copy`,
@@ -263,7 +263,8 @@ git push -u origin ci-change
 
 A release is what a player downloads from the repository's Releases page: the program, built with the whole game's
 code, and nothing of the game's data. The player brings their own ROM; on its first launch the program writes the
-game's archive `revenge.o2r` from it (docs/GAME_CODE.md, "The game's archive"), and from then on runs from that.
+game's archive `revenge.o2r` from it (docs/game-code/how-the-port-runs-the-game.md, "The game's archive"), and from then
+on runs from that.
 
 The recipe is [.github/workflows/release.yml](../.github/workflows/release.yml). It runs when a tag whose name starts
 with `v` is pushed. First, on a Linux runner of its own, it runs the call check (docs/TESTING.md, "The call check")
@@ -274,7 +275,7 @@ function addresses in the game's data, the checker reads what each table holds f
 runner it:
 
 1. gets this repository and, beside it in `source`, the decompilation's `port-groundwork` branch, as a build on your
-   own computer has them (docs/GAME_CODE.md, "Where the game's C comes from");
+   own computer has them (docs/game-code/how-the-port-runs-the-game.md, "Where the game's C comes from");
 2. checks that the tag is the program's version: tag `v0.0.1` needs `VERSION 0.0.1` in `CMakeLists.txt`;
 3. configures with the `relwithdebinfo` preset and stops if the game's code was left out. There is no ROM on the
    runner, so the list of game files comes from the decompilation's `port/game_files.txt`;

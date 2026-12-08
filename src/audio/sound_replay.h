@@ -1,5 +1,6 @@
 /* --sound-replay DIR: the port's music player made to play what the original game asked of its own, from a recording
- * made in Project64 (src/audio/sound_replay.c; docs/GAME_CODE.md, "Comparing the sound with the original"). C and C++.
+ * made in Project64 (src/audio/sound_replay.c; docs/game-code/sound.md, "Comparing the sound with the original"). C and
+ * C++.
  */
 #ifndef TD_SOUND_REPLAY_H
 #define TD_SOUND_REPLAY_H

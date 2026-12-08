@@ -4,7 +4,7 @@
  * game changes (the user, 2026-12-06): slot 0, profile 0x1C7 (0x20A, Giant-Stinger); 1, 0x152 (0x806, "Ted Debisas");
  * 2, 0x131 (0x807, "James Bandenderg"); 3, 0x182 (0x903, "Jackreen"); 4, 0x206 (0x905, Trucker). The intro shows 0x903
  * and 0x905 and loads their profiles and animation lists, but does not take their animations from them: it looks the
- * same with both replaced (checked 2026-12-06, docs/GAME_CODE.md).
+ * same with both replaced (checked 2026-12-06, docs/game-code/moves-and-characters.md).
  *
  * Each edited profile starts from a wrestler's profile, its base: that profile's values (speed, class, abilities,
  * run-ins: docs/PROFILES.md), move table and animation list, which it then changes. All five start from 0x1C7, the

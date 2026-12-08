@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Measures where the game puts the second wrestler of a paired move, and writes the table the Move Viewer starts its
-second wrestler from, src/dev/move_places.inc (docs/GAME_CODE.md, "The Move Viewer", "Where the second one stands").
+second wrestler from, src/dev/move_places.inc (docs/game-code/moves-and-characters.md, "The Move Viewer", "Where the
+second one stands").
 
 How it measures. It plays matches with the developer match (turnbuckle-dive --dev-match --headless), the computer
 playing every wrestler profile against others, alone and in battle royals, and some with the random pad bot, which
@@ -246,8 +247,9 @@ def table(steps, out, matches_played):
                        % (k[0], k[1], tenth(v[0]), tenth(v[1]), v[2], tenth(v[3]), v[4]) for k, v in sorted(items.items()))
 
     text = ('// Made by tools/move_places.py from %d matches (%d steps of paired moves): where the game puts the second\n'
-            '// wrestler of a paired move, from the first one\'s root, in the first one\'s terms (docs/GAME_CODE.md, "The\n'
-            '// Move Viewer"). Do not change it by hand: run the tool again.\n'
+            '// wrestler of a paired move, from the first one\'s root, in the first one\'s terms\n'
+            '// (docs/game-code/moves-and-characters.md, "The Move Viewer"). '
+            'Do not change it by hand: run the tool again.\n'
             '//   { move id or entry, step, ahead, aside, the second one\'s facing less the first one\'s (0x1000 a full turn),\n'
             '//     how much higher the second one stands }, // the steps measured, or the moves\n'
             '\n'

@@ -1,5 +1,5 @@
-/* The program's memory, for the developer match's report (src/dev/dev_match.c, docs/GAME_CODE.md, "The developer
- * match"). C and C++. */
+/* The program's memory, for the developer match's report (src/dev/dev_match.c, docs/game-code/the-match.md, "The
+ * developer match"). C and C++. */
 #ifndef TD_DEV_MEMORY_H
 #define TD_DEV_MEMORY_H
 

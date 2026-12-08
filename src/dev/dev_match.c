@@ -1,5 +1,5 @@
 /* The developer match (turnbuckle-dive --dev-match): starts the game straight into a match, without the menus, and
- * runs it with no picture yet (docs/GAME_CODE.md, "The developer match").
+ * runs it with no picture yet (docs/game-code/the-match.md, "The developer match").
  *
  * It does what the N64 does before a match, in the same order:
  * 1. The game's variables of main start from the ROM, and overlay 2's are loaded as the boot loop's func_80000700

@@ -1,4 +1,5 @@
-/* Turns loaded resources into the PC's byte order, by kind (docs/GAME_CODE.md, "Resources in the PC's byte order").
+/* Turns loaded resources into the PC's byte order, by kind (docs/game-code/how-the-port-runs-the-game.md, "Resources in
+ * the PC's byte order").
  *
  * Resources come from the ROM in the N64's byte order, most significant byte first. Where the game's code reads a
  * resource's 16-, 32- or 64-bit values as plain C integers, those values must be in the PC's order, least significant

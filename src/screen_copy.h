@@ -1,8 +1,8 @@
-// The game's monitors (docs/GAME_CODE.md, "The monitors"): the big screens of the menus and of some arenas' entrance
-// sets (Souled Out, Bash at the Beach, Halloween Havoc) show the game's own picture. On the N64 the graphics chip draws
-// each frame into one of three framebuffers in memory, and a monitor's display list loads the framebuffer the frame
-// before was drawn into as a texture, piece by piece (72 pieces for the whole 480 x 240 picture). Fast3D draws on the
-// graphics card and never writes those framebuffers, so after a frame whose display list reads one,
+// The game's monitors (docs/game-code/drawing.md, "The monitors"): the big screens of the menus and of some arenas'
+// entrance sets (Souled Out, Bash at the Beach, Halloween Havoc) show the game's own picture. On the N64 the graphics
+// chip draws each frame into one of three framebuffers in memory, and a monitor's display list loads the framebuffer
+// the frame before was drawn into as a texture, piece by piece (72 pieces for the whole 480 x 240 picture). Fast3D
+// draws on the graphics card and never writes those framebuffers, so after a frame whose display list reads one,
 // CopyPictureForMonitors puts the picture Fast3D drew into the framebuffer that frame was drawn into, as the N64 keeps
 // it (480 x 240, RGBA16, biggest byte first), and the next frame's monitor reads it. C++ only.
 #ifndef TD_SCREEN_COPY_H

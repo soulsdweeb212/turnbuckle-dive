@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Compares the developer match with the original game run in Project64 (docs/GAME_CODE.md, "Comparing with the
-original game").
+"""Compares the developer match with the original game run in Project64 (docs/game-code/testing-and-debugging.md,
+"Comparing with the original game").
 
     tools/n64_compare.py records N64_DIR/lockstep.bin PORT.wrlog [--binary build/debug/turnbuckle-dive]
     tools/n64_compare.py frames N64_DIR PORT_DIR [--pictures DIR]
