@@ -187,16 +187,14 @@ int main(int argc, char **argv) {
             dev_boot = (unsigned)strtoul(argv[++i], NULL, 0);
 #ifndef TD_DEV_MATCH
             fprintf(stderr, "--dev-boot: this build does not link the game's files "
-                            "(docs/game-code/how-the-port-runs-the-game.md, \"Every file of the developer "
-                            "program\")\n");
+                            "(docs/game-code/how-the-port-runs-the-game.md, \"Which files are compiled\")\n");
             return 1;
 #endif
         } else if (strcmp(argv[i], "--dev-match") == 0) {
             dev_match = 1;
 #ifndef TD_DEV_MATCH
             fprintf(stderr, "--dev-match: this build does not link the developer program's game files "
-                            "(docs/game-code/how-the-port-runs-the-game.md, \"Every file of the developer "
-                            "program\")\n");
+                            "(docs/game-code/how-the-port-runs-the-game.md, \"Which files are compiled\")\n");
             return 1;
 #endif
         } else if (strcmp(argv[i], "--headless") == 0) {

@@ -50,7 +50,7 @@ different after any change; a digest is such a fingerprint taken over many piece
 | `slots_never_issued` | The same program reads a handle the table never gave out. This test passes when the program stops and says so. |
 | `slots_out_of_range` | The same program reads handle 0x80123456, an N64 address where a handle should be, far beyond the end of the table. This test passes when the program stops and says the handle was never given out, instead of reading outside the table. |
 | `slots_full` | The same program fills the table, all 2^20 handles, and asks for one more. This test passes when the program stops and says the table is full. |
-| `pad_ports` | How the game pads get controller ports ([Controllers](game-code/controllers.md), "Playing the match"), with pads that SDL makes up in memory: the first pad plays controller 1 and the second controller 2; a pad taken out leaves the others where they are; pads plugged in later fill the free controllers; a fifth stays on controller 1; only a pad that can rumble gives its controller a Rumble Pak. |
+| `pad_ports` | How the game pads get controller ports ([Controllers](game-code/controllers.md), "Playing with a game pad or the keyboard"), with pads that SDL makes up in memory: the first pad plays controller 1 and the second controller 2; a pad taken out leaves the others where they are; pads plugged in later fill the free controllers; a fifth stays on controller 1; only a pad that can rumble gives its controller a Rumble Pak. |
 | `screen_copy` | How a frame's display list is read for the monitors ([Drawing](game-code/drawing.md), "The monitors"), with small lists made by the test: the framebuffer a frame is drawn into, and a texture loaded from inside a framebuffer, also in a list the frame calls; a texture just past a framebuffer's end, or in other memory, is no such load. |
 | `opengl_check` | How the program finds out whether OpenGL can draw the game (`src/opengl_check.h`), which decides on Windows whether it draws with DirectX 11 instead: the versions OpenGL gives itself, from 3.0 up, are enough and older ones are not; a screen without OpenGL and, on Windows, an OpenGL library that is not there each give a reason, and nothing is left open. It needs no screen. `./build/debug/test_opengl_check --here` says whether OpenGL can draw on this computer. |
 | `graphics_settings` | The graphics settings' values in the settings file ([Drawing](game-code/drawing.md), "The graphics settings"): a value out of range becomes the nearest one the menu can choose, good ones stay, and a setting the file does not have is not added; and the port's names for the settings are LibUltraShip's. It needs no screen. |
@@ -60,13 +60,13 @@ different after any change; a digest is such a fingerprint taken over many piece
 | `rom_missing` | `turnbuckle-dive`, given a ROM path that does not exist, starts and says "file not found". |
 | `rom_loader` | The game's own loader loads all 7657 resources of your ROM (its textures, models, animations and the rest of the game's data), and their digest is the one the test knows ([Testing and debugging](game-code/testing-and-debugging.md) explains it). |
 | `rom_loader_detects_change` | The same with one byte of one resource changed after loading. This test passes when `rom_loader` reports that the digest does not match. |
-| `dev_match` | The developer match ([The match](game-code/the-match.md), "The developer match") plays a whole CPU-against-CPU match without a window, writing the wrestler log, and checks the G6 gate: the match ends (phase 4) and never goes past its end, within 20000 frames, its first loads are resources 0x126 to 0x12A in order, and no frame takes 3 seconds; and the memory check: the heap must not grow after the match's first minute ([The match](game-code/the-match.md), "The memory check"). |
+| `dev_match` | The developer match ([The match](game-code/the-match.md)) plays a whole CPU-against-CPU match without a window, writing the wrestler log, and checks the G6 gate: the match ends (phase 4) and never goes past its end, within 20000 frames, its first loads are resources 0x126 to 0x12A in order, and no frame takes 3 seconds; and the memory check: the heap must not grow after the match's first minute ([The match](game-code/the-match.md), "The memory check"). |
 | `dev_match_again` | The same match again, into a second log. |
 | `dev_match_other_seed` | The same with the random seed started elsewhere, a different match, into a third log. |
 | `dev_match_repeatable` | `tools/wr_log.py` compares the first two logs, every wrestler at every frame: they must be the same. |
 | `dev_match_detects_change` | The same comparison of the first log with the other seed's. This test passes when the tool reports where they differ, which shows that the comparison sees a different match. |
 | `dev_boot_menu` | The game from its boot loop, as the N64 starts it, to the main menu: a pad script presses Start on the title screen, the Rumble Pak notice and the main menu, and the boot runs 1100 frames without a window ([The boot and the menus](game-code/boot-and-menus.md), "The developer boot"). |
-| `dev_match_pads_record` | Sting played by the pad bot (seed 7), every pad read saved to a pad file, and the wrestler log written ([Controllers](game-code/controllers.md), "Playing the match"). |
+| `dev_match_pads_record` | Sting played by the pad bot (seed 7), every pad read saved to a pad file, and the wrestler log written ([Controllers](game-code/controllers.md), "Playing with a game pad or the keyboard"). |
 | `dev_match_pads_replay` | The same match from the pad file, into a second log. |
 | `dev_match_pads_replay_same` | The two logs must be the same, frame for frame. |
 | `dev_match_two_matches` | Two matches one after the other, each with its log. |
@@ -157,7 +157,7 @@ cd build/debug
 
 `turnbuckle-dive` prints what it found in your ROM and whether it is the supported one, then starts the game in its
 window ([How the port runs the game](game-code/how-the-port-runs-the-game.md), "The game's archive", says where its data comes from). `./turnbuckle-dive --dev-match` plays a match in the Match Inspector's window: a table of the wrestlers
-and a map of the ring, moving live ([The match](game-code/the-match.md), "The developer match"). Each of the other commands opens a window that stays open until you close it.
+and a map of the ring, moving live ([The match](game-code/the-match.md)). Each of the other commands opens a window that stays open until you close it.
 Closing the window ends the program, and the terminal then takes the next command. You should see:
 
 - `./hello`: its test picture. On a dark background are a shaded triangle, three ring ropes and a square that moves

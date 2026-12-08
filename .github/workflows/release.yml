@@ -222,13 +222,16 @@ jobs:
 
       - name: Pack the zip
         # The program, LibUltraShip's shaders (f3d.o2r) and the game pad list (gamecontrollerdb.txt, with its zlib
-        # licence), which it opens from its own folder.
+        # licence), which it opens from its own folder, and THIRD-PARTY-NOTICES.txt, the licences of the libraries
+        # built into it (tools/third_party_notices.py).
         run: |
           $name = "TurnbuckleDive-$($env:GITHUB_REF_NAME -replace '/','-')-windows-x64"
           New-Item -ItemType Directory $name | Out-Null
           $build = "turnbuckle-dive/build/windows-clang-relwithdebinfo"
           Copy-Item "$build/turnbuckle-dive.exe", "$build/f3d.o2r", "$build/gamecontrollerdb.txt", `
                     "$build/gamecontrollerdb.LICENSE.txt" $name
+          python turnbuckle-dive/tools/third_party_notices.py $build "$name/THIRD-PARTY-NOTICES.txt"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
           Compress-Archive -Path $name -DestinationPath "$name.zip"
           $hash = (Get-FileHash "$name.zip" -Algorithm SHA256).Hash.ToLower()
           "$hash  $name.zip" | Out-File -Encoding ascii "$name.zip.sha256"

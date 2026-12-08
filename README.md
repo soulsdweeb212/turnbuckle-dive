@@ -167,7 +167,7 @@ The build makes three programs:
 
 | Command | What it does |
 | :-- | :-- |
-| `turnbuckle-dive --dev-match` | Plays a CPU-against-CPU match with the game's own code, straight away, without the menus. F5 shows the Match Inspector: a live table of the wrestlers and a map of the ring ([The match](docs/game-code/the-match.md), "The developer match"). |
+| `turnbuckle-dive --dev-match` | Plays a CPU-against-CPU match with the game's own code, straight away, without the menus. F5 shows the Match Inspector: a live table of the wrestlers and a map of the ring ([The match](docs/game-code/the-match.md)). |
 | `turnbuckle-dive --extract revenge.o2r` | Writes the game's archive from your ROM, then stops. |
 | `turnbuckle-dive --archive revenge.o2r` | Starts from that archive instead of the ROM. It works with every other option. |
 | `turnbuckle-dive --res 0x3` | Loads only resource 3 (the id can also be written in decimal) and prints its size and first 16 bytes. |
@@ -262,7 +262,8 @@ to add to it.
 
 The code in this repository is MIT licensed (see [LICENSE](LICENSE)). It builds on LibUltraShip and its Fast3D renderer
 (MIT), SDL3 (zlib licence), Dear ImGui (MIT), and the other libraries LibUltraShip uses, each licensed by its
-authors; their notices will ship with the program.
+authors. Every release carries their notices in `THIRD-PARTY-NOTICES.txt`, beside the program
+(`tools/third_party_notices.py` collects them from the build).
 
 ## Thanks
 

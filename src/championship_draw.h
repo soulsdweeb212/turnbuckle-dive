@@ -38,8 +38,8 @@
  * port_extra_number, which func_800B0774 asks after the numbers 1 to 63. When the draw is done, func_800B0774 asks
  * port_championship_matches for the run's length, before anything reads the opponents, and the port's answer first
  * calls championship_draw_done: the shuffle fix draws again there, the Extended pool puts THQ man's costume on and has
- * the port pick again for the next run (it also picks again once a second while the menus run). With the Extended pool
- * off every title has its own list again, and port_extra_number gives none. C and C++. */
+ * the port pick again for the next run (it also picks again every 60 game frames, 2 seconds, while the menus run).
+ * With the Extended pool off every title has its own list again, and port_extra_number gives none. C and C++. */
 #ifndef TD_CHAMPIONSHIP_DRAW_H
 #define TD_CHAMPIONSHIP_DRAW_H
 

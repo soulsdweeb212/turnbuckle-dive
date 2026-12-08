@@ -281,13 +281,16 @@ runner it:
    runner, so the list of game files comes from the decompilation's `port/game_files.txt`;
 4. builds, runs the tests (those that need the ROM are skipped), and starts the program once with no ROM, which must
    say where to put the ROM and end with code 1;
-5. packs the program into an AppImage, one file that runs on most Linux systems (`tools/make_appimage.sh`);
+5. packs the program into an AppImage, one file that runs on most Linux systems (`tools/make_appimage.sh`), with
+   `THIRD-PARTY-NOTICES.txt`: the licence of every library built into the program or carried in the AppImage, which
+   most of those licences ask to come with the program (`tools/third_party_notices.py` collects them from the build);
 6. creates the release, marked as a pre-release, with the AppImage, its SHA-256 checksum and notes that say how to
    use it and which commits of both repositories it was built from.
 
 The Windows runner does steps 1, 3 and 4 the same way with the preset `windows-clang-relwithdebinfo`, then packs a zip
-of `turnbuckle-dive.exe`, `f3d.o2r` and the game pad list `gamecontrollerdb.txt` with its licence
-(`gamecontrollerdb.LICENSE.txt`). Step 6 waits for both and publishes the AppImage and the zip together.
+of `turnbuckle-dive.exe`, `f3d.o2r`, the game pad list `gamecontrollerdb.txt` with its licence
+(`gamecontrollerdb.LICENSE.txt`), and `THIRD-PARTY-NOTICES.txt`, here with the licences of the libraries vcpkg built
+into the program. Step 6 waits for both and publishes the AppImage and the zip together.
 
 "Run workflow" on the Actions tab runs everything but step 6 and keeps the AppImage and the zip with the run (under
 Artifacts) without publishing anything, which is how to try the recipe before a real release.

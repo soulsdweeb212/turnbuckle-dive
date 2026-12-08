@@ -29,6 +29,8 @@ mkdir -p "$appdir/usr/bin"
 cp "$build/turnbuckle-dive" "$appdir/usr/bin/"
 strip --strip-debug "$appdir/usr/bin/turnbuckle-dive"
 cp "$build/f3d.o2r" "$build/gamecontrollerdb.txt" "$build/gamecontrollerdb.LICENSE.txt" "$appdir/usr/bin/"
+# The licences of the libraries built in or carried along, which most of them ask to come with the program.
+python3 "$root/tools/third_party_notices.py" "$build" "$appdir/usr/bin/THIRD-PARTY-NOTICES.txt"
 
 # Run linuxdeploy without FUSE (CI runners and containers have none): it unpacks itself instead.
 APPIMAGE_EXTRACT_AND_RUN=1 ARCH=x86_64 LDAI_OUTPUT="$out" "$linuxdeploy" --appdir "$appdir" \

@@ -383,11 +383,11 @@ LibUltraShip StartLibUltraShip(const char* program, bool withCrashHandler, int w
 
     // Game pads (XInput and other pads on Windows, any pad SDL knows on Linux). LibUltraShip starts SDL's game pad part
     // in its osContInit, which the port does not use (the game's osContInit is game_sdk.c's, because LibUltraShip's
-    // writes past the game's pad records: docs/game-code/controllers.md, "Playing the match"), so the program does what
-    // it does, here: it gives SDL the controller database, then starts the game pad part, with SDL reading the pads on
-    // a thread of its own, which the DirectX 11 window also needs, since SDL does not run that window's messages. Then
-    // the pads plugged in already are opened; one plugged in later is opened when SDL reports it (LibUltraShip's
-    // SDLAddRemoveDeviceEventHandler). Without the game pad part the keyboard still plays.
+    // writes past the game's pad records: docs/game-code/controllers.md, "Playing with a game pad or the keyboard"), so
+    // the program does what it does, here: it gives SDL the controller database, then starts the game pad part, with
+    // SDL reading the pads on a thread of its own, which the DirectX 11 window also needs, since SDL does not run that
+    // window's messages. Then the pads plugged in already are opened; one plugged in later is opened when SDL reports
+    // it (LibUltraShip's SDLAddRemoveDeviceEventHandler). Without the game pad part the keyboard still plays.
     AddControllerDatabase();
     SDL_SetHint(SDL_HINT_JOYSTICK_THREAD, "1");
     if (SDL_InitSubSystem(SDL_INIT_GAMEPAD)) {

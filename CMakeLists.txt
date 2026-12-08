@@ -558,7 +558,7 @@ if(BUILD_TESTING)
             # The developer match (src/dev/dev_match.c) checks the G6 gate itself and exits with 1 when a check fails:
             # the match ends in phase 4 and never past it, within 20000 frames, its first loads are resources 0x126 to
             # 0x12A, no frame takes 3 seconds, and the heap does not grow after the match's first minute (a leak;
-            # docs/game-code/the-match.md, "The developer match"). It runs twice and writes the wrestler log both times;
+            # docs/game-code/the-match.md). It runs twice and writes the wrestler log both times;
             # dev_match_repeatable then compares the two logs with tools/wr_log.py, frame by frame, and
             # dev_match_detects_change compares the first with a run whose random seed starts elsewhere, which must
             # differ (it shows that the comparison sees a different match). Without a ROM all four are skipped (77).
@@ -587,10 +587,11 @@ if(BUILD_TESTING)
             set_tests_properties(dev_boot_menu PROPERTIES SKIP_RETURN_CODE 77
                                  PASS_REGULAR_EXPRESSION "dev-boot: passed after 1100 frames")
 
-            # G8 (docs/game-code/controllers.md, "Playing the match"): Sting played on controller 1 by the pad bot,
-            # every pad read recorded, then replayed into a second run whose wrestler log must equal the first's; two
-            # matches in a row, the second as the first (but for the joints its first entry holds, which the last match
-            # left); the pause menu's restart, by a pad script; and a match without a time limit that ends in a pinfall.
+            # G8 (docs/game-code/controllers.md, "Playing with a game pad or the keyboard"): Sting played on controller
+            # 1 by the pad bot, every pad read recorded, then replayed into a second run whose wrestler log must equal
+            # the first's; two matches in a row, the second as the first (but for the joints its first entry holds,
+            # which the last match left); the pause menu's restart, by a pad script; and a match without a time limit
+            # that ends in a pinfall.
             set(td_pads ${CMAKE_BINARY_DIR}/dev_match_bot.pads)
             add_test(NAME dev_match_pads_record
                 COMMAND turnbuckle-dive --dev-match --headless --players 1 --pad-bot 7 --record-pads ${td_pads}

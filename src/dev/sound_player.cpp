@@ -118,8 +118,9 @@ class SoundPlayerWindow : public Ship::GuiWindow {
 
     void DrawElement() override {
         if (sound_music() == nullptr) {
-            ImGui::TextWrapped("Sound is off in this run. It is on in the developer boot's window (--dev-boot) when the "
-                               "run has no pad script and no pad file to replay.");
+            ImGui::TextWrapped("Sound is off in this run. It is on in the game's window, started normally or with "
+                               "--dev-boot, unless the run plays a pad script or replays a pad file. --headless and "
+                               "--dev-match have no sound.");
             return;
         }
         DrawTop();
