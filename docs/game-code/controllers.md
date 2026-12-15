@@ -33,8 +33,8 @@ Controller 1 starts with Turnbuckle Dive's own defaults, which replace LibUltraS
 | stick | arrow keys | right stick |
 | d-pad | W A S D (up, left, down, right) | left stick, and the d-pad |
 | A, B | H, Y | A, X |
-| C up, down, left, right | I, K, J, L | Y, B, LB, RB |
-| L, R, Z | U, O, Z | LT, RT, View |
+| C up, down, left, right | U, J, G, K | Y, B, LB, RB |
+| L, R, Z | T, I, Z | LT, RT, View |
 | Start | space bar | Menu |
 
 - The defaults apply while the settings file (`turnbuckle-dive.cfg.json`, beside the program) holds no mapping of its

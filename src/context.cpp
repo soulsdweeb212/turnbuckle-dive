@@ -99,7 +99,7 @@ std::unordered_map<CONTROLLERBUTTONS_T, std::string> ButtonNames() {
 
 // Controller 1's defaults, until the settings file holds mappings of its own (LibUltraShip uses these only then; the
 // input editor changes them, and the settings file then keeps the changes).
-// - Keyboard: the arrow keys the stick, W A S D the d-pad (up, left, down, right), H A, Y B, U L, O R, Z Z, I J K L
+// - Keyboard: the arrow keys the stick, W A S D the d-pad (up, left, down, right), H A, Y B, T L, I R, Z Z, U G J K
 //   the C buttons (up, left, down, right), the space bar Start.
 // - Gamepad, by an Xbox controller's names (SDL's south, east, west and north buttons): the right stick the stick;
 //   the left stick and the d-pad both the d-pad; A A, X B, B C-down, Y C-up, LB C-left, RB C-right, LT L, RT R,
@@ -109,10 +109,10 @@ std::shared_ptr<LUS::ControllerDefaultMappings> DefaultMappings() {
     using Ship::KbScancode;
     std::unordered_map<CONTROLLERBUTTONS_T, std::unordered_set<KbScancode>> keys = {
         { BTN_A, { KbScancode::LUS_KB_H } },          { BTN_B, { KbScancode::LUS_KB_Y } },
-        { BTN_L, { KbScancode::LUS_KB_U } },          { BTN_R, { KbScancode::LUS_KB_O } },
+        { BTN_L, { KbScancode::LUS_KB_T } },          { BTN_R, { KbScancode::LUS_KB_I } },
         { BTN_Z, { KbScancode::LUS_KB_Z } },          { BTN_START, { KbScancode::LUS_KB_SPACE } },
-        { BTN_CUP, { KbScancode::LUS_KB_I } },        { BTN_CLEFT, { KbScancode::LUS_KB_J } },
-        { BTN_CDOWN, { KbScancode::LUS_KB_K } },      { BTN_CRIGHT, { KbScancode::LUS_KB_L } },
+        { BTN_CUP, { KbScancode::LUS_KB_U } },        { BTN_CLEFT, { KbScancode::LUS_KB_G } },
+        { BTN_CDOWN, { KbScancode::LUS_KB_J } },      { BTN_CRIGHT, { KbScancode::LUS_KB_K } },
         { BTN_DUP, { KbScancode::LUS_KB_W } },        { BTN_DLEFT, { KbScancode::LUS_KB_A } },
         { BTN_DDOWN, { KbScancode::LUS_KB_S } },      { BTN_DRIGHT, { KbScancode::LUS_KB_D } },
     };
